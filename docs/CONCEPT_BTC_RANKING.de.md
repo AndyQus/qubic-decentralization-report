@@ -376,6 +376,16 @@ Dashboard zu holen. Die Zahl stimmte: das beste Netz stand bei 34 von 48 = 70,8 
   Punktdiagramm der Quote mit Spanne, gegen 50 % und „immer hoch“. Die Farben sind die der
   Tipp-Icons. Die alte Netz-Tabelle im Info-Bereich bleibt als Detail.
 
+**Ergänzung v0.17.8 (2026-12-01): die offenen Tipps.** Hinter dem Streifen stehen pro Computor zwei
+größere Icons: sein Tipp für die laufende Stunde und für die nächste – dieselben zwei Stunden wie in
+der Tipp-Karte oben. So sieht man, wie die besten Computoren die kommenden Stunden einschätzen. Die
+Antworten liegen schon vor: jedes Netz hat seine 168 Ausgaben gespeichert (`colony_outputs`);
+`colony.ahead_calls()` liest den Slot `j = Stunde − baseHour − 1`. Liegt eine Stunde hinter Slot 168
+(die letzten Stunden der Epoche, siehe CONCEPT_BTC_PREDICTION §8), gibt es keinen Tipp, das Icon
+bleibt gestrichelt leer. Die Seite ordnet die Tipps über die Stundennummer zu, so steht nach einem
+Stundenwechsel nie ein Tipp unter der falschen Stunde. Gezeichnet wie offene Tipps oben: Pfeil in
+der Farbe der Richtung, Kasten leer, denn ausgewertet ist noch nichts.
+
 **Offen (Stufe 2):** die offizielle Zählung des Cores daneben. Die Phase läuft (seit Tick
 92.275.481, 612 qualifiziert), aber Nachricht 84 beantwortete am 27.11. die Identität unseres
 besten Netzes nicht. Zu klären: Request-Format, und ob der Core Computor- statt Miner-Identitäten

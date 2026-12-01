@@ -390,12 +390,23 @@ body { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) { .day-svg .dc-line.draw, .day-svg .dc-area.draw, .day-svg .dc-ahead { animation: none; stroke-dasharray: none; } }
 
 /* ── The best computors: id · hour strip · rate with its range ──────── */
-.bd-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(150px, 24%) 64px;
-  grid-template-areas: "id strip iv pct"; gap: 0 16px; align-items: center; padding: 7px 0; }
+.bd-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) 76px minmax(150px, 22%) 64px;
+  grid-template-areas: "id strip ahead iv pct"; gap: 0 16px; align-items: center; padding: 7px 0; }
 .bd-row + .bd-row { border-top: 1px solid var(--border); }
-.bd-id { grid-area: id; } .bd-strip { grid-area: strip; } .bd-iv, .bd-ax { grid-area: iv; } .bd-pct { grid-area: pct; }
+.bd-id { grid-area: id; } .bd-strip { grid-area: strip; } .bd-ah { grid-area: ahead; } .bd-iv, .bd-ax { grid-area: iv; } .bd-pct { grid-area: pct; }
 .bd-row.head { padding: 0 0 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
 .bd-row.head .bd-pct { font-size: 11px; font-weight: 600; font-family: var(--sans); }
+/* The hour under way and the next one: each computor's open call, larger than
+   the strip's squares and styled like the call card -- the arrow alone in the
+   direction's colour, the box empty, because the hour is not judged yet. */
+.bd-ah { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; justify-items: center; padding-left: 8px;
+  border-left: 1px dashed var(--border-strong); }
+.bd-row.head .bd-ah { font-family: var(--mono); font-size: 10.5px; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.bd-g { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  line-height: 1; color: var(--faint); border: 2px solid var(--border-strong); cursor: default; }
+.bd-g.up { color: var(--hit); } .bd-g.down { color: var(--miss); }
+.bd-g.unsure { color: var(--warn); border-color: var(--warn); }
+.bd-g.none { border-style: dashed; opacity: .55; }
 .bd-row.axis { padding: 0; border-top: 0; }
 .bd-id { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
 .bd-id .rk { color: var(--faint); font-family: var(--mono); width: 18px; text-align: right; flex: none; }
@@ -423,6 +434,9 @@ body { background: var(--bg); }
 .bd-row-me .bd-id a { color: var(--accent); font-weight: 700; }
 .bd-legend i.bq { display: inline-block; width: 12px; height: 12px; flex: none; margin-right: 2px; }
 .bd-legend i.bq.n { margin-right: 5px; }
+.bd-legend i.bd-lg-g { width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; font-style: normal;
+  font-size: 9px; font-weight: 700; border: 1.5px solid var(--border-strong); margin-right: 2px; }
+.bd-legend i.bd-lg-g.up { color: var(--hit); } .bd-legend i.bd-lg-g.down { color: var(--miss); margin-right: 5px; }
 .bd-legend i.bl-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin-right: 2px; }
 .bd-legend i.bl-rng { width: 18px; height: 6px; border-radius: 3px; vertical-align: 1px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .bd-legend i.bl-coin { width: 0; height: 12px; border-radius: 0; border-left: 1.5px dashed var(--muted); }
@@ -432,7 +446,8 @@ body { background: var(--bg); }
 .bd-empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
 @media (max-width: 700px) {
   /* Phones: the identity and the rate on one line, the strip and the range each full width below. */
-  .bd-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id pct" "strip strip" "iv iv"; gap: 6px 10px; padding: 10px 0; }
+  .bd-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id pct" "strip ahead" "iv iv"; gap: 6px 10px; padding: 10px 0; }
+  .bd-ah { padding-left: 6px; gap: 4px; } .bd-g { width: 22px; height: 22px; font-size: 11px; }
   .bd-row.head { display: none; }
   .bd-row.axis { grid-template-areas: "iv iv"; padding: 0 0 4px; }
   .bd-strip { gap: 1px; }
@@ -663,6 +678,7 @@ body { background: var(--bg); }
     <div id="board"><div class="skel head"></div><div class="skel"></div><div class="skel"></div></div>
     <div class="tape-legend bd-legend">
       <span><i class="bq h"></i><i class="bq m"></i><i class="bq a"></i><i class="bq n"></i><span data-i18n="bdLgStrip">hour: right / wrong / abstained / not counted</span></span>
+      <span><i class="bd-lg-g up">▲</i><i class="bd-lg-g down">▼</i><span data-i18n="bdLgAhead">call for the hour under way and the next one (open)</span></span>
       <span><i class="bl-dot"></i><i class="bl-rng"></i><span data-i18n="bdLgRate">hit rate and its 95 % range</span></span>
       <span><i class="bl-coin"></i><span data-i18n="bdLgCoin">coin toss 50 %</span></span>
       <span><i class="bl-up"></i><span data-i18n="bdLgUp">always up, same hours</span></span>
@@ -808,7 +824,11 @@ body { background: var(--bg); }
       bdDesc: "Every computor whose networks this page rebuilds, with its best network: one square per recent hour it could not have known, and how sure its hit rate is.",
       bdHId: "Computor", bdHStrip: "Last {w} hours · old → new", bdHIv: "Hit rate · 95 % range", bdHPct: "Rate",
       bdNow: "calls now",
-      bdLgStrip: "hour: right / wrong / abstained / not counted", bdLgRate: "hit rate and its 95 % range",
+      bdLgStrip: "hour: right / wrong / abstained / not counted",
+      bdLgAhead: "call for the hour under way and the next one (open)",
+      bdAhRun: "{t} (under way)", bdAhNext: "{t} (next)", bdAhCall: "{h} · called {c} — open, judged when the oracle stores the hour",
+      bdAhCap: "{h} · no call: the hour lies past the network's 168 slots (the epoch's last hours)",
+      bdAhWait: "{h} · not read yet — the tracker updates every few minutes", bdLgRate: "hit rate and its 95 % range",
       bdLgCoin: "coin toss 50 %", bdLgUp: "always up, same hours",
       bdBest: "Best record: {p}", bdLive: "Actually called: {p} ({h} of {n})", bdUpChip: "Always up: {p}", bdCoin: "Coin toss: 50 %",
       bdBestTip: "The top computor's hit rate on the last {w} hours — looking back.",
@@ -932,7 +952,11 @@ body { background: var(--bg); }
       bdDesc: "Jeder Computor, dessen Netze diese Seite nachbaut, mit seinem besten Netz: ein Quadrat pro zurückliegender Stunde, die es nicht kennen konnte, und wie sicher seine Trefferquote ist.",
       bdHId: "Computor", bdHStrip: "Letzte {w} Stunden · alt → neu", bdHIv: "Trefferquote · 95-%-Spanne", bdHPct: "Quote",
       bdNow: "tippt gerade",
-      bdLgStrip: "Stunde: richtig / falsch / Enthaltung / nicht gezählt", bdLgRate: "Trefferquote und ihre 95-%-Spanne",
+      bdLgStrip: "Stunde: richtig / falsch / Enthaltung / nicht gezählt",
+      bdLgAhead: "Tipp für die laufende und die nächste Stunde (offen)",
+      bdAhRun: "{t} (läuft)", bdAhNext: "{t} (nächste)", bdAhCall: "{h} · getippt {c} — offen, ausgewertet, sobald das Oracle die Stunde speichert",
+      bdAhCap: "{h} · kein Tipp: die Stunde liegt hinter den 168 Slots des Netzes (die letzten Stunden der Epoche)",
+      bdAhWait: "{h} · noch nicht gelesen — der Tracker aktualisiert alle paar Minuten", bdLgRate: "Trefferquote und ihre 95-%-Spanne",
       bdLgCoin: "Münzwurf 50 %", bdLgUp: "immer hoch, gleiche Stunden",
       bdBest: "Beste Bilanz: {p}", bdLive: "Tatsächlich getippt: {p} ({h} von {n})", bdUpChip: "Immer hoch: {p}", bdCoin: "Münzwurf: 50 %",
       bdBestTip: "Die Trefferquote des besten Computors auf den letzten {w} Stunden — im Rückblick.",
@@ -1512,10 +1536,30 @@ body { background: var(--bg); }
       chip(esc(t("bdCoin")), t("bdCoin"));
 
     var hrs = bd.hours || [], up = bd.always_up;
+    // The hour under way (the oracle stores it next) and the one after, as the
+    // call card above shows them. A row's calls are looked up by hour, so a
+    // board from before the hour turned never shows a call under the wrong hour.
+    var o = D.oracle || {}, ahH = o.next_hour != null && o.next_at ? [
+      { hour: o.next_hour, from: o.next_at - 3600, key: "bdAhRun" },
+      { hour: o.next_hour + 1, from: o.next_at, key: "bdAhNext" }] : [];
+    var ahLabel = function (a) { return t(a.key, { t: hm(a.from) + "–" + hm(a.from + 3600) }); };
+    var ahHead = ahH.map(function (a) { return '<span title="' + esc(ahLabel(a)) + '">' + esc(hm(a.from)) + "</span>"; }).join("");
+    function aheadCell(r) {
+      if (!ahH.length) return '<div class="bd-ah"></div>';
+      var by = {};
+      (r.ahead || []).forEach(function (x) { by[x.hour] = x; });
+      return '<div class="bd-ah">' + ahH.map(function (a) {
+        var x = by[a.hour], lbl = ahLabel(a);
+        if (!x) return '<i class="bd-g none" title="' + esc(t("bdAhWait", { h: lbl })) + '">·</i>';
+        if (x.call == null) return '<i class="bd-g none" title="' + esc(t("bdAhCap", { h: lbl })) + '">–</i>';
+        var cls = x.call === 1 ? "up" : x.call === 0 ? "down" : "unsure";
+        return '<i class="bd-g ' + cls + '" title="' + esc(t("bdAhCall", { h: lbl, c: word(x.call) })) + '">' + GLYPH[x.call] + "</i>";
+      }).join("") + "</div>";
+    }
     var refs = '<i class="ref coin" style="left:' + bdX(0.5) + '"></i>' + (up != null ? '<i class="ref up" style="left:' + bdX(up) + '"></i>' : "");
     var ax = [0.5, 0.7, 0.9].map(function (v) { return '<span style="left:' + bdX(v) + '">' + Math.round(v * 100) + " %</span>"; }).join("");
     var h = '<div class="bd-row head"><div class="bd-id">' + esc(t("bdHId")) + '</div><div class="bd-strip">' + esc(t("bdHStrip", { w: fmtInt(hrs.length || w) })) +
-      '</div><div class="bd-iv" style="height:auto">' + esc(t("bdHIv")) + '</div><div class="bd-pct">' + esc(t("bdHPct")) + "</div></div>" +
+      '</div><div class="bd-ah">' + ahHead + '</div><div class="bd-iv" style="height:auto">' + esc(t("bdHIv")) + '</div><div class="bd-pct">' + esc(t("bdHPct")) + "</div></div>" +
       '<div class="bd-row axis"><div class="bd-ax">' + ax + "</div></div>";
     rows.forEach(function (r, i) {
       var id = r.identity || "", short = id ? id.slice(0, 5) + "…" + id.slice(-4) : r.pubkey.slice(0, 8);
@@ -1531,7 +1575,7 @@ body { background: var(--bg); }
         (id ? '<a href="https://explorer.qubic.org/network/address/' + esc(id) + '" target="_blank" rel="noreferrer" title="' +
           esc(t("bdIdTip", { id: id, tick: fmtInt(r.tick), err: fmtInt(r.error) })) + '">' + esc(short) + "</a>" : esc(short)) +
         (r.calls ? '<span class="now">◉ ' + esc(t("bdNow")) + "</span>" : "") + "</div>" +
-        '<div class="bd-strip">' + cells + "</div>" +
+        '<div class="bd-strip">' + cells + "</div>" + aheadCell(r) +
         '<div class="bd-iv" title="' + esc(t("bdIvTip", { h: fmtInt(r.hits), n: fmtInt(r.decided), a: fmtInt(r.abstained || 0),
           p: pc(r.rate), lo: pc(lo), hi: pc(hi) })) + '"><i class="tr"></i>' + refs +
         '<i class="rng" style="left:' + bdX(lo) + ";width:" + (bdP(hi) - bdP(lo)).toFixed(2) + '%"></i>' +

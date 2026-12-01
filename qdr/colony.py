@@ -349,8 +349,23 @@ def wilson_high(k: int, n: int, z: float = 1.96) -> float:
     return 1.0 - wilson_low(n - k, n, z)
 
 
+def ahead_calls(trits: str, ahead: list[tuple[int, int]]) -> list[dict]:
+    """A network's calls for hours not stored yet: 1 up, 0 down, 2 "?", None
+    when the hour lies past the network's last slot (SHIFT_CAP: the epoch's
+    last hours have no call at all)."""
+    out = []
+    for hour, j in ahead:
+        if j < 0 or j >= SHIFT_CAP:
+            out.append({"hour": hour, "call": None})
+            continue
+        c = trits[j] if j < len(trits) else "2"
+        out.append({"hour": hour, "call": int(c) if c in "01" else 2})
+    return out
+
+
 def board(cands: list[dict], hours: list[dict], chosen: Optional[dict] = None,
-          window_h: int = RECORD_WINDOW_H, shown: Optional[int] = None) -> dict:
+          window_h: int = RECORD_WINDOW_H, shown: Optional[int] = None,
+          ahead: Optional[list[tuple[int, int]]] = None) -> dict:
     """The best computors: one row per identity -- its best network by the
     ranking rule, as the list the accuracy rule chooses from -- with the
     network's verdict per hour of the window and the 95 % interval of its hit
@@ -367,14 +382,16 @@ def board(cands: list[dict], hours: list[dict], chosen: Optional[dict] = None,
         row.update(identity=antask.identity_from_pubkey(c["pubkey"]),
                    wilson_high=round(wilson_high(c["hits"], c["decided"]), 4),
                    strip=net_strip(c["trits"], c["tick"], hours, window_h),
-                   calls=bool(chosen) and c["tick"] == chosen["tick"] and c["tx_index"] == chosen["tx_index"])
+                   calls=bool(chosen) and c["tick"] == chosen["tick"] and c["tx_index"] == chosen["tx_index"],
+                   ahead=ahead_calls(c["trits"], ahead or []))
         rows.append(row)
         if len(rows) >= shown:
             break
     ups = sum(h["up"] for h in wh)
     return {"window_h": window_h, "line_count": LINES,
             "hours": [{"hour": h["hour"], "up": h["up"], "at": antask.hour_at(h["hour"])} for h in wh],
-            "always_up": round(ups / len(wh), 4) if wh else None, "rows": rows}
+            "always_up": round(ups / len(wh), 4) if wh else None, "rows": rows,
+            "ahead": [{"hour": h, "at": antask.hour_at(h)} for h, _ in (ahead or [])]}
 
 
 def rank_key(c: dict, min_decided: Optional[int] = None) -> tuple:
@@ -626,7 +643,10 @@ class Tracker:
         # can take minutes (tick data from nodes, walks), and the coming hour's
         # call must never wait on them.
         hours = hour_points(task, series)
-        ranking, chosen = self._rank(epoch, hours)
+        # The hour under way and the one after: what each computor calls for them.
+        nxt, base = int(series["next_hour"]), int(task["base_hour"])
+        ahead = [(h, h - base - 1) for h in (nxt, nxt + 1)]
+        ranking, chosen = self._rank(epoch, hours, ahead)
         call = self._call(epoch, task, series, score_net, chosen)
 
         # The next identities' best lineages, a few walks each step, in turn.
@@ -763,9 +783,11 @@ class Tracker:
 
     # -- choosing ----------------------------------------------------------------
 
-    def _rank(self, epoch: int, hours: list[dict]) -> tuple[list[dict], Optional[dict]]:
+    def _rank(self, epoch: int, hours: list[dict],
+              ahead: Optional[list[tuple[int, int]]] = None) -> tuple[list[dict], Optional[dict]]:
         """Every rebuilt network of the epoch with its record in the window; the
-        top of the list, and the one the accuracy rule picks (None: fallback)."""
+        top of the list, and the one the accuracy rule picks (None: fallback).
+        `ahead` -- (hour, emit index) pairs -- go to the board."""
         cands = []
         for r in self.store.colony_outputs(epoch):
             if f"{r['tick']}:{r['tx_index']}" in self.bad:
@@ -774,7 +796,7 @@ class Tracker:
             cands.append(dict(r, **rec, wilson=round(wilson_low(rec["hits"], rec["decided"]), 4)))
         cands.sort(key=rank_key)
         chosen = select_network(cands)
-        self.board = board(cands, hours, chosen)
+        self.board = board(cands, hours, chosen, ahead=ahead)
         return [_public_net(c) for c in cands[:RANKING_SHOWN]], chosen
 
     def _call(self, epoch: int, task: dict, series: dict, score_net: Optional[dict],

@@ -445,6 +445,16 @@ def test_the_board_keeps_one_row_per_identity_best_first():
     assert len(bd["rows"][0]["identity"]) == 60 and bd["rows"][0]["wilson_high"] > bd["rows"][0]["wilson"]
     assert [h["up"] for h in bd["hours"]] == [1, 1, 0, 1, 1, 0] and bd["always_up"] == round(4 / 6, 4)
     assert len(colony.board(cands, hours, shown=1)["rows"]) == 1
+    # The hour under way and the next one: each computor's own call for them.
+    bd = colony.board(cands, hours, ahead=[(BASE + 7, 6), (BASE + 8, 7)])
+    assert [h["hour"] for h in bd["ahead"]] == [BASE + 7, BASE + 8]
+    assert bd["rows"][0]["ahead"] == [{"hour": BASE + 7, "call": 2}, {"hour": BASE + 8, "call": 2}]
+
+
+def test_ahead_calls_read_the_slot_and_stop_at_the_shift_cap():
+    trits = "1" * 6 + "02" + "1" * (colony.SHIFT_CAP - 8)
+    got = colony.ahead_calls(trits, [(BASE + 7, 6), (BASE + 8, 7), (BASE + 169, colony.SHIFT_CAP)])
+    assert [g["call"] for g in got] == [0, 2, None]
 
 
 def test_identity_from_pubkey_matches_the_core():

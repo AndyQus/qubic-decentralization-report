@@ -621,7 +621,8 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     (its best network), with its verdict per hour of the window in `strip`
     ("1" hit, "0" miss, "?" abstention, "." not counted) and the 95 % interval
     of its hit rate (`wilson`, `wilson_high`); `hours` and `always_up` are the
-    window's hours and what always calling up scored on them.
+    window's hours and what always calling up scored on them; `ahead` per row is
+    its call for the hour under way and the next one (null past the 168 slots).
 
     `prediction` is the network's own phase since v1.314.0 (epoch 241): in
     `training` until 226 computors have qualified, then `prediction`, when the

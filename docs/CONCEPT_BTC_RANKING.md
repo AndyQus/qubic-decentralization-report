@@ -368,6 +368,15 @@ the dashboard. The number was right: the best network stood at 34 of 48 = 70.8 %
   rate with its range, against 50 % and "always up". The colours are those of the call icons. The
   old network table in the info section stays as detail.
 
+**Addition v0.17.8 (2026-12-01): the open calls.** After the strip, each computor has two larger
+icons: its call for the hour under way and for the next one – the same two hours as the call card
+above. So one can see how the best computors read the coming hours. The answers already exist: every
+network has its 168 outputs stored (`colony_outputs`); `colony.ahead_calls()` reads slot
+`j = hour − baseHour − 1`. An hour past slot 168 (the epoch's last hours, see
+CONCEPT_BTC_PREDICTION §8) has no call; the icon stays dashed and empty. The page matches calls by
+hour number, so after the hour turns a call never sits under the wrong hour. Drawn like open calls
+above: the arrow in the direction's colour, the box empty, as nothing is judged yet.
+
 **Open (stage 2):** the core's official count beside it. The phase is running (since tick
 92,275,481, 612 qualified), but on 27 Nov message 84 did not answer for our best network's
 identity. To clarify: the request format, and whether the core counts computor rather than miner
