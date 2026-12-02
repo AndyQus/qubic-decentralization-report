@@ -9,6 +9,15 @@ Erstellt: 2026-09-09 · Geprüft gegen: `qubic/core` @ `main`, Epoch 230, `rpc.q
 
 ---
 
+## 0c. Nachtrag 2026-12-02 — Core v1.314.0/v1.315.0, Epoche 242: die Antworten sind öffentlich
+
+Seit v1.314.0 zählt der Core die Treffer selbst. Mit Nachricht 84/85 (öffentlich, nicht signiert)
+liefert jede Node für eine Identität ihre 168 Antworten (hoch/runter/keine) und die offiziellen
+Zähler. Das ist live am 02.12. mit Computor-Identitäten geprüft. Die Antwort des Netzes ist damit
+ohne Operator-Schlüssel abrufbar. v1.315.0 schaltet schon beim ersten Computor um, mit einer Frist
+von 51 Minuten vor der Stunde. Einzelheiten und Vorbehalte stehen in
+[`CONCEPT_BTC_RANKING.de.md`](CONCEPT_BTC_RANKING.de.md) §11.
+
 ## 0b. Nachtrag 2026-11-18 — Core v1.313.0, Epoch 240: abgelöst
 
 Die Task-Datei ist weg. Die Ziele werden live aus stündlichen BTC/USDT-Kursen des

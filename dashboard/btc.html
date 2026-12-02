@@ -853,9 +853,9 @@ body { background: var(--bg); }
       sRunNone: "no call for this hour", sUpNone: "call follows before {t}",
       sCapNone: "no call: the epoch's {n} hours are used up ⓘ",
       phTrain: "Network in training: {q} of {n} computors qualified for the prediction ⓘ",
-      phTrainTip: "Since v1.314.0 (epoch 241) the core counts predictions itself. An epoch starts in training. An identity qualifies with a solution at shift 1 or more, or at shift 0 with at most {th} errors. Once {n} computors have qualified, the epoch switches to prediction (not when 24 hours or less are left): from then on the core counts each identity's correct hours, ranks by accuracy from {mc} correct hours, and gives the computor seats from that ranking. Until then this page's own count is the only one.",
+      phTrainTip: "Since v1.314.0 (epoch 241) the core counts predictions itself. An epoch starts in training. Only a solution with at most {th} errors in its frame answers, at any shift; an identity qualifies with its first one. As soon as the number of qualified computors reaches {n}, the epoch switches to prediction (not when 24 hours or less are left): from then on the core counts each identity's correct hours, ranks by accuracy from {mc} correct hours, and gives the computor seats from that ranking. Until then this page's own count is the only one.",
       phPred: "Network in prediction since {t}: the core counts every identity's hits itself ⓘ",
-      phPredTip: "The epoch switched in tick {tick}, when {q} computors had qualified. Each qualified identity's network answers up or down for every coming hour; an answer is final {d} minutes before the hour ends. The core counts correct and counted hours per identity, ranks by accuracy from {mc} correct hours (a missing answer counts as wrong) and gives the computor seats from that ranking. This page's calls are still made by its own rule; the official ranking will be shown next to it.",
+      phPredTip: "The epoch switched in tick {tick}; {q} computors have qualified so far. Each qualified identity's network answers up or down for every coming hour; only a solution with at most {th} errors changes those answers, and an answer is final {d} minutes before the hour ends, when the price at the hour's start is usually already stored on-chain. The core counts correct and counted hours per identity, ranks by accuracy from {mc} correct hours (a missing answer counts as wrong) and gives the computor seats from that ranking. This page's calls are still made by its own rule; the official ranking will be shown next to it.",
       capTip: "Each epoch has room for {n} hourly calls: the networks are mined on {n} hours, from {from} to {to}. The hours after that until the epoch changes ({end}) get no call — not on this page, and not in the network itself (qubic/core predicts the same {n} hours). Calls resume in the new epoch once its networks are rebuilt.",
       progTxt: "rebuilding the best-score network's lineage: {d} of {n} checked · about {m} min left",
       callWhen: "Each call is fixed as soon as the hour before it is on-chain — about 55 min before its own hour begins, so it sees none of the move it calls.",
@@ -865,6 +865,7 @@ body { background: var(--bg); }
       rCatchingUp: "The lineages are still being rebuilt, one solution after the other; the call follows.",
       rMismatch: "A rebuilt network did not reproduce the error the node logged — so no call is shown rather than a wrong one.",
       rNoSolutions: "No accepted mining solution yet this epoch.",
+      rBobBehind: "No Bob node has reached this epoch yet, so its mining solutions cannot be read yet.",
       rLineage: "Part of the best-score network's lineage is missing from the tick logs.",
       rAnchor: "No node served the tick data a rebuild needs; retried every minute.",
       rOther: "No call for this hour (tracker: {s}).",
@@ -981,9 +982,9 @@ body { background: var(--bg); }
       sRunNone: "kein Tipp für diese Stunde", sUpNone: "Tipp folgt vor {t}",
       sCapNone: "kein Tipp: die {n} Stunden der Epoche sind ausgeschöpft ⓘ",
       phTrain: "Netzwerk in der Trainingsphase: {q} von {n} Computoren für die Vorhersage qualifiziert ⓘ",
-      phTrainTip: "Seit v1.314.0 (Epoche 241) zählt der Core Vorhersagen selbst. Eine Epoche beginnt im Training. Eine Identität qualifiziert sich mit einer Lösung mit Shift 1 oder mehr oder mit Shift 0 und höchstens {th} Fehlern. Sobald sich {n} Computoren qualifiziert haben, schaltet die Epoche in die Vorhersage um (nicht mehr, wenn höchstens 24 Stunden übrig sind): Ab dann zählt der Core die getroffenen Stunden jeder Identität, rankt ab {mc} Treffern nach Trefferquote und vergibt die Computor-Plätze nach dieser Rangliste. Bis dahin ist die Zählung dieser Seite die einzige.",
+      phTrainTip: "Seit v1.314.0 (Epoche 241) zählt der Core Vorhersagen selbst. Eine Epoche beginnt im Training. Nur eine Lösung mit höchstens {th} Fehlern in ihrem Fenster antwortet, bei jedem Shift; mit der ersten qualifiziert sich eine Identität. Sobald die Zahl qualifizierter Computoren {n} erreicht, schaltet die Epoche in die Vorhersage um (nicht mehr, wenn höchstens 24 Stunden übrig sind): Ab dann zählt der Core die getroffenen Stunden jeder Identität, rankt ab {mc} Treffern nach Trefferquote und vergibt die Computor-Plätze nach dieser Rangliste. Bis dahin ist die Zählung dieser Seite die einzige.",
       phPred: "Netzwerk in der Vorhersagephase seit {t}: der Core zählt die Treffer jeder Identität selbst ⓘ",
-      phPredTip: "Die Epoche hat in Tick {tick} umgeschaltet, als sich {q} Computoren qualifiziert hatten. Das Netz jeder qualifizierten Identität antwortet für jede kommende Stunde mit Up oder Down; eine Antwort steht {d} Minuten vor dem Ende der Stunde fest. Der Core zählt getroffene und gezählte Stunden je Identität, rankt ab {mc} Treffern nach Trefferquote (keine Antwort zählt als falsch) und vergibt die Computor-Plätze nach dieser Rangliste. Die Tipps dieser Seite macht weiter ihre eigene Regel; die offizielle Rangliste wird daneben gezeigt.",
+      phPredTip: "Die Epoche hat in Tick {tick} umgeschaltet; bisher haben sich {q} Computoren qualifiziert. Das Netz jeder qualifizierten Identität antwortet für jede kommende Stunde mit Up oder Down; nur eine Lösung mit höchstens {th} Fehlern ändert diese Antworten, und eine Antwort steht {d} Minuten vor dem Ende der Stunde fest – dann ist der Preis zu Beginn der Stunde meist schon on-chain gespeichert. Der Core zählt getroffene und gezählte Stunden je Identität, rankt ab {mc} Treffern nach Trefferquote (keine Antwort zählt als falsch) und vergibt die Computor-Plätze nach dieser Rangliste. Die Tipps dieser Seite macht weiter ihre eigene Regel; die offizielle Rangliste wird daneben gezeigt.",
       capTip: "Jede Epoche hat Platz für {n} Stunden-Tipps: Die Netze werden auf {n} Stunden gemined, von {from} bis {to}. Die Stunden danach bis zum Epochenwechsel ({end}) bekommen keinen Tipp — weder auf dieser Seite noch im Netzwerk selbst (qubic/core sagt dieselben {n} Stunden voraus). In der neuen Epoche geht es weiter, sobald ihre Netze nachgebaut sind.",
       progTxt: "Nachbau der Linie des Score-besten Netzes: {d} von {n} geprüft · noch ca. {m} Min.",
       callWhen: "Jeder Tipp wird festgelegt, sobald die Stunde davor on-chain ist — rund 55 Min. bevor seine eigene Stunde beginnt; von ihrer Bewegung sieht er nichts.",
@@ -993,6 +994,7 @@ body { background: var(--bg); }
       rCatchingUp: "Die Linien werden noch nachgebaut, eine Lösung nach der anderen; der Tipp folgt.",
       rMismatch: "Ein nachgebautes Netz hat den protokollierten Fehler nicht getroffen — deshalb lieber kein Tipp als ein falscher.",
       rNoSolutions: "In dieser Epoche gibt es noch keine angenommene Mining-Lösung.",
+      rBobBehind: "Noch kein Bob-Node hat diese Epoche erreicht, darum lassen sich ihre Mining-Lösungen noch nicht lesen.",
       rLineage: "Ein Teil der Linie des Score-besten Netzes fehlt in den Tick-Logs.",
       rAnchor: "Keine Node lieferte die Tick-Daten für den Nachbau; neuer Versuch jede Minute.",
       rOther: "Kein Tipp für diese Stunde (Tracker: {s}).",
@@ -1220,7 +1222,7 @@ body { background: var(--bg); }
   }
 
   var REASON = { "no-tracker": "rNoTracker", "no-replayer": "rNoReplayer", "catching-up": "rCatchingUp",
-    "mismatch": "rMismatch", "no-solutions": "rNoSolutions", "lineage-incomplete": "rLineage",
+    "mismatch": "rMismatch", "no-solutions": "rNoSolutions", "bob-behind": "rBobBehind", "lineage-incomplete": "rLineage",
     "anchor-unavailable": "rAnchor", "replayer-failed": "rFailed" };
   function glyph(el, c) {
     el.textContent = c == null ? "?" : GLYPH[c];

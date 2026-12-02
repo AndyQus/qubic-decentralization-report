@@ -583,6 +583,15 @@ class Tracker:
             return self.status(state="task-unverified")
         epoch = int(task["epoch"])
 
+        # A Bob node still on an older epoch answers every call, with nothing for
+        # this one: its indexing tick caps the scan before the epoch's first tick,
+        # which read as "no-solutions" for all of epoch 242's start (bob.qubic.li,
+        # frozen in 241, 2026-12-02). Saying so lets the caller ask the next node.
+        from qdr.bob import bob_epoch
+        be = bob_epoch(bob)
+        if be is not None and be < epoch:
+            return self.status(state="bob-behind", detail=f"Bob processes epoch {be}, the network {epoch}")
+
         if epoch != self.epoch:
             self.rep.close()
             self.epoch, self.verified = epoch, None

@@ -115,6 +115,7 @@ class BobClient:
         except (BobError, TypeError, ValueError):
             return None
 
+
     def end_epoch_logs(self, epoch: int, use_cache: bool = True) -> list[dict]:
         """All log events of an epoch's virtual end-epoch tick.
 
@@ -250,3 +251,41 @@ def payout_sources(matched: list[dict]) -> dict[str, int]:
     for t in matched:
         counts[t["sourceId"]] = counts.get(t["sourceId"], 0) + 1
     return counts
+
+
+def bob_epoch(bob: Any) -> Optional[int]:
+    """The epoch a Bob node is processing, or None when it does not say.
+
+    Works on anything with a ``status()`` (test doubles may have none)."""
+    try:
+        return int((bob.status() or {}).get("currentProcessingEpoch"))
+    except Exception:
+        return None
+
+
+def pick_bob(epoch: Optional[int], urls: Optional[list[str]] = None,
+             timeout: int = 180) -> Optional[BobClient]:
+    """The first Bob node (in ``tickstream.bob_urls()`` order) that has reached `epoch`.
+
+    A node that answers is not a node that is current: on 2026-12-02 bob.qubic.li
+    answered every call while it still processed epoch 241 (frozen at tick
+    92275110). Taking it because it answered sealed epoch 241 by balance deltas
+    and gave the BTC tracker no epoch-242 solutions. So a node counts only once
+    its own status says it processes `epoch` or later. Without such a node the
+    one furthest ahead is returned, so a lagging network still gets the best
+    there is; None only when no node answers at all.
+    """
+    if urls is None:
+        from .tickstream import bob_urls    # lazy: tickstream -> burn -> bob
+        urls = bob_urls()
+    best: Optional[tuple[int, str]] = None
+    for url in urls:
+        probe = BobClient(url=url, timeout=20, max_attempts=1)
+        e = probe.current_epoch()
+        if e is None:
+            continue
+        if epoch is None or e >= int(epoch):
+            return BobClient(url=url, timeout=timeout)
+        if best is None or e > best[0]:
+            best = (e, url)
+    return BobClient(url=best[1], timeout=timeout) if best else None

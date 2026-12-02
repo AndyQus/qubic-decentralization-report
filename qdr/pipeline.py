@@ -117,6 +117,19 @@ def compute_epoch(
     rev = None
     if bob is not None:
         rev = revenue_from_bob(epoch, computors, bob, first_tick, last_tick)
+        if not is_running and not rev.complete and isinstance(bob, BobClient):
+            # One Bob node short of a closed epoch's end-epoch log is not "no Bob":
+            # the others are asked before balance deltas get the epoch (2026-12-02:
+            # bob.qubic.li froze inside epoch 241, bob.qubic.global had its log).
+            from .tickstream import bob_urls
+            for url in bob_urls():
+                if url.rstrip("/") == str(bob.url).rstrip("/"):
+                    continue
+                other = BobClient(url=url, timeout=bob.timeout)
+                alt = revenue_from_bob(epoch, computors, other, first_tick, last_tick)
+                if alt.complete:
+                    rev, bob = alt, other
+                    break
     if rev is None or not rev.complete:
         fallback = revenue_from_balance_deltas(store, epoch, computors, first_tick, last_tick)
         # keep whichever actually resolved the epoch; prefer Bob on a tie since
@@ -207,6 +220,34 @@ def finalize(
     if store.is_sealed(epoch) and not force:
         return None
     return compute_epoch(client, store, epoch, registry, bob)
+
+
+def repair_revenue(
+    client: CachedClient,
+    store: Store,
+    epoch: int,
+    registry: Optional[dict] = None,
+    bob: Optional[BobClient] = None,
+) -> Optional[dict]:
+    """Re-derive a sealed epoch whose revenue did not come from a Bob end-epoch log.
+
+    An epoch is sealed as soon as it closes. If no Bob node served its end-epoch
+    log at that moment, balance deltas sealed it instead -- and nothing looked
+    again (2026-12-02: bob.qubic.li was frozen inside epoch 241, so 241 was sealed
+    by balance deltas at 2.83 trillion QU with 201 computors over the cap, while
+    bob.qubic.global held the real log). This looks again: once `bob` serves the
+    complete log the epoch is re-derived from it, the old computation kept beside
+    it. None when there is nothing to repair or the log is still not there.
+    """
+    if bob is None or not store.is_sealed(epoch):
+        return None
+    stored = store.get_report(epoch) or {}
+    if (stored.get("revenue_provenance") or {}).get("method") == "bob-end-epoch":
+        return None
+    probe = revenue_from_bob(epoch, client.computors(epoch), bob)
+    if not probe.complete:
+        return None
+    return finalize(client, store, epoch, registry, force=True, bob=bob)
 
 
 def get_report(

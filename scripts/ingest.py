@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from qdr import __version__, pipeline
-from qdr.bob import BOB_URL, BobClient, BobError
+from qdr.bob import BOB_URL, BobClient, BobError, pick_bob
 from qdr.client import CachedClient, QubicRPCError
 from qdr.clustering import load_registry
 from qdr.revenue import ARBITRATOR_IDENTITY, verify_arbitrator
@@ -109,7 +109,9 @@ def start_colony_tracker(store: Store, interval: int) -> threading.Thread:
                     except Exception as e:      # this Bob node failed: try the next
                         state = {"state": "error", "detail": str(e)[:200]}
                         continue
-                    if state.get("state") != "error":
+                    # A node still on an older epoch answers, but has none of this
+                    # epoch's solutions: the next one is asked as for a failure.
+                    if state.get("state") not in ("error", "bob-behind"):
                         break
                 if state and state.get("state") not in ("tracking", "catching-up"):
                     print(f"[colony] {state.get('state')}: {state.get('detail', '')}", file=sys.stderr)
@@ -502,14 +504,17 @@ def main() -> int:
 
     # Bob carries the epoch-end payouts the public RPC does not expose, so it is
     # the default revenue source; --no-bob falls back to balance deltas.
+    # Without --bob the node is chosen from tickstream.bob_urls(): the first one
+    # that has reached the network's epoch (pick_bob), again on every watch pass,
+    # so a node that freezes -- or lags behind an epoch change -- is passed over.
     bob = None
     if not args.no_bob:
-        bob = BobClient(url=args.bob) if args.bob else BobClient()
-        try:
-            be = bob.current_epoch()
-            print(f"bob connected · processing epoch {be}")
-        except BobError as e:
-            print(f"bob unavailable ({e}); falling back to balance deltas", file=sys.stderr)
+        bob = BobClient(url=args.bob) if args.bob else pick_bob(current)
+        be = bob.current_epoch() if bob is not None else None
+        if be is not None:
+            print(f"bob connected · {bob.url} · processing epoch {be}")
+        else:
+            print("bob unavailable; falling back to balance deltas", file=sys.stderr)
             bob = None
 
     registry = load_registry()
@@ -628,8 +633,13 @@ def main() -> int:
             start_price_sampler(client, store, args.price_interval)
             print(f"           market price polled every {args.price_interval}s "
                   f"(stored on change)")
+        repair_after: dict[int, float] = {}     # epoch -> earliest next revenue repair try
         while True:
             try:
+                if not args.no_bob and not args.bob:
+                    # Chosen anew each pass: across an epoch change the node
+                    # that was current may stay behind (pick_bob).
+                    bob = pick_bob(client.current_epoch()) or bob
                 # snapshot first: revenue for an epoch can only be derived if its
                 # boundary was actually observed, and a boundary is not replayable.
                 snap = pipeline.snapshot_epoch_balances(client, store)
@@ -653,6 +663,14 @@ def main() -> int:
                     done = pipeline.finalize(client, store, prev, registry, bob=bob)
                     if done:
                         print(f"           finalized epoch {prev}: {done['status']}")
+                elif bob is not None and time.time() >= repair_after.get(prev, 0):
+                    # sealed without a Bob log (no node had it at the boundary):
+                    # look again, hourly, until one serves it
+                    repair_after[prev] = time.time() + 3600
+                    done = pipeline.repair_revenue(client, store, prev, registry, bob=bob)
+                    if done:
+                        print(f"           re-derived epoch {prev} from {bob.url}: "
+                              f"{(done.get('revenue_provenance') or {}).get('method')}")
                 if args.export_each:
                     # the static snapshots are a projection of the store; refreshing
                     # them here is what keeps the two from drifting apart

@@ -381,3 +381,49 @@ above: the arrow in the direction's colour, the box empty, as nothing is judged 
 92,275,481, 612 qualified), but on 27 Nov message 84 did not answer for our best network's
 identity. To clarify: the request format, and whether the core counts computor rather than miner
 identities. Then query every identity and show them as rows or a box of their own.
+
+
+## 11. Core v1.315.0, epoch 242: stricter rules, and a frozen Bob (v0.17.9, 2026-12-02)
+
+**What the core changed** (`public_settings.h`, `doc/ant_colony_mining.md` §2.4a, release v1.315.0,
+mandatory non-seamless update, tick 92,700,000):
+
+| Rule | v1.314.0 (epoch 241) | v1.315.0 (epoch 242) |
+|---|---|---|
+| Switch to prediction | 226 computors qualified | **the first computor** |
+| Who answers / qualifies | shift ≥ 1, or shift 0 with ≤ 3504 errors | **only ≤ 3504 errors in its own frame**, any shift |
+| Deadline for hour H | 30 min before H | **51 min before H** (i.e. H−1:09) |
+| Ranked by accuracy from | 12 correct hours | **50 correct hours** |
+
+The wire format of 82–85 is unchanged. The epoch-end gap stays (the core answers only for
+`baseHour+1…+168`). Epoch 242 switched in tick 92,701,397 (`first_hour` 40658).
+
+**Message 84 answers now.** Queried live on 2 Dec with computor identities (60 letters → 32-byte
+key): 9 of the first 40 computors had qualified three hours into the epoch, each reply with
+`answers[168]` (0 down, 1 up, 2 none) and the official counters. The open question from §10 (on
+27 Nov message 84 did not answer for our best network) is settled for computors. For miner
+identities it is still open.
+
+**On the 51-minute deadline:** the H−1 price is stored on-chain at about H−1:05, and the deadline is
+H−1:09. Per qubic/core#1095, reading the price alone then scores about 65 %. So our rule stays: only
+a call fixed before the hour begins counts. The official rate is therefore not directly comparable
+with ours.
+
+**Why the page showed no calls from the epoch's start:** the cause was not the core. bob.qubic.li
+froze in epoch 241 (tick 92,275,110, Bob 1.5.18) but kept answering every call. The tracker took it
+because it answered. Its indexing tick capped the scan one tick before epoch 242 began, so the
+state read `no-solutions`. bob.qubic.global (1.5.20) was current throughout. The same node also left
+epoch 241 without its end-epoch log at the close: it was sealed by balance deltas (2.83 trillion QU,
+201 computors over the cap). bob.qubic.global serves the real log: 676 of 676 paid, 180.56 billion QU.
+
+**What v0.17.9 changes:** a Bob node counts only once it processes the epoch that is needed.
+
+- **Tracker:** reports `bob-behind` and asks the next node.
+- **Watch loop:** chooses the node anew on every pass (`bob.pick_bob`), so also after an epoch
+  change.
+- **Closing an epoch:** asks the other nodes before balance deltas get it.
+- **Repair:** a sealed epoch without a Bob log is re-derived hourly once a node has the complete
+  log (`pipeline.repair_revenue`). That heals epoch 241 from inside the image. The old computation
+  stays stored beside it.
+- **Hard-coded values:** `antnode.PREDICTION_SWITCH_COMPUTORS` = 1 and `PREDICTION_MIN_CORRECT` = 50.
+  The reply to message 82 does not carry these two values, so they must follow the core by hand.

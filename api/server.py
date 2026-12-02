@@ -625,8 +625,9 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     its call for the hour under way and the next one (null past the 168 slots).
 
     `prediction` is the network's own phase since v1.314.0 (epoch 241): in
-    `training` until 226 computors have qualified, then `prediction`, when the
-    core counts each identity's hits itself (core doc 2.4a).
+    `training` until enough computors have qualified (226 in v1.314.0, the first
+    one since v1.315.0, epoch 242), then `prediction`, when the core counts each
+    identity's hits itself (core doc 2.4a).
     """
     import time as _t
 
@@ -795,6 +796,7 @@ _COLONY_REASONS = {
     "catching-up": "The best network's lineage is still being rebuilt; its first call follows.",
     "mismatch": "A rebuilt network did not reproduce the error the node logged, so no call is shown.",
     "no-solutions": "No accepted mining solution yet this epoch.",
+    "bob-behind": "No Bob node has reached this epoch yet, so its solutions cannot be read; retried every minute.",
     "lineage-incomplete": "Part of the best network's lineage is missing from the logs.",
     "anchor-unavailable": "No node served the tick data a rebuild needs; retried every minute.",
     "replayer-failed": "The replayer stopped; see tracker_detail (exit code, CPU, memory limit).",

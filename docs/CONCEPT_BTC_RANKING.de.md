@@ -390,3 +390,50 @@ der Farbe der Richtung, Kasten leer, denn ausgewertet ist noch nichts.
 92.275.481, 612 qualifiziert), aber Nachricht 84 beantwortete am 27.11. die Identität unseres
 besten Netzes nicht. Zu klären: Request-Format, und ob der Core Computor- statt Miner-Identitäten
 zählt. Dann alle Identitäten abfragen und als eigene Zeilen bzw. eigene Box zeigen.
+
+
+## 11. Core v1.315.0, Epoche 242: strengere Regeln, und ein eingefrorener Bob (v0.17.9, 2026-12-02)
+
+**Was der Core geändert hat** (`public_settings.h`, `doc/ant_colony_mining.md` §2.4a, Release v1.315.0,
+Pflicht-Update, nicht nahtlos, Tick 92.700.000):
+
+| Regel | v1.314.0 (Epoche 241) | v1.315.0 (Epoche 242) |
+|---|---|---|
+| Umschalten in die Vorhersage | 226 Computoren qualifiziert | **der erste Computor** |
+| Wer antwortet / sich qualifiziert | Shift ≥ 1 oder Shift 0 mit ≤ 3504 Fehlern | **nur ≤ 3504 Fehler im eigenen Fenster**, Shift egal |
+| Frist für Stunde H | 30 min vor H | **51 min vor H** (also H−1:09) |
+| Nach Trefferquote gerankt ab | 12 Treffern | **50 Treffern** |
+
+Das Nachrichtenformat 82–85 ist unverändert. Die Lücke am Epochenende bleibt (der Core antwortet nur
+für `baseHour+1…+168`). Epoche 242 hat schon in Tick 92.701.397 umgeschaltet (`first_hour` 40658).
+
+**Nachricht 84 antwortet jetzt.** Live am 02.12. abgefragt mit Computor-Identitäten (60 Zeichen →
+32-Byte-Schlüssel): 9 der ersten 40 Computoren waren drei Stunden nach Epochenbeginn qualifiziert,
+jede Antwort mit `answers[168]` (0 runter, 1 hoch, 2 keine) und den offiziellen Zählern. Die offene
+Frage aus §10 (Nachricht 84 beantwortete am 27.11. unser bestes Netz nicht) ist damit für Computoren
+geklärt. Für Miner-Identitäten ist sie noch offen.
+
+**Zur 51-Minuten-Frist:** Der Preis von H−1 ist gegen H−1:05 on-chain gespeichert, die Frist endet um
+H−1:09. Laut qubic/core#1095 bringt das reine Ablesen des Preises dann etwa 65 % Treffer. Unsere
+Regel bleibt deshalb: Es zählt nur ein Tipp, der vor Beginn der Stunde feststeht. Die offizielle
+Quote ist also mit unserer nicht direkt vergleichbar.
+
+**Warum die Seite ab Epochenbeginn keine Tipps zeigte:** Der Grund war nicht der Core. bob.qubic.li
+blieb in Epoche 241 stehen (Tick 92.275.110, Bob 1.5.18), beantwortete aber weiter jede Anfrage. Der
+Tracker nahm ihn, weil er antwortete. Sein Indexstand begrenzte den Scan auf einen Tick vor Beginn
+von Epoche 242, und so lautete der Status `no-solutions`. bob.qubic.global (1.5.20) war die ganze
+Zeit aktuell. Derselbe Node hat auch Epoche 241 beim Abschluss ohne Endlog gelassen: Sie wurde über
+Saldodifferenzen versiegelt (2,83 Bio. QU, 201 Computoren über dem Limit). bob.qubic.global liefert
+das richtige Endlog: 676 von 676 bezahlt, 180,56 Mrd. QU.
+
+**Was v0.17.9 ändert:** Ein Bob-Node zählt erst, wenn er selbst die gebrauchte Epoche verarbeitet.
+
+- **Tracker:** meldet `bob-behind` und fragt den nächsten Node.
+- **Watch-Schleife:** wählt den Node bei jedem Durchlauf neu (`bob.pick_bob`), also auch nach einem
+  Epochenwechsel.
+- **Abschluss einer Epoche:** fragt die übrigen Nodes, bevor Saldodifferenzen sie bekommen.
+- **Reparatur:** Eine versiegelte Epoche ohne Bob-Endlog wird stündlich neu abgeleitet, sobald ein
+  Node das vollständige Log hat (`pipeline.repair_revenue`). So heilt Epoche 241 aus dem Image
+  heraus. Die alte Rechnung bleibt daneben gespeichert.
+- **Feste Werte:** `antnode.PREDICTION_SWITCH_COMPUTORS` = 1 und `PREDICTION_MIN_CORRECT` = 50. Die
+  Antwort auf Nachricht 82 enthält diese beiden Werte nicht, sie müssen dem Core von Hand folgen.

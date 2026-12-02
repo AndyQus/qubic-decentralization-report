@@ -248,6 +248,28 @@ def test_no_call_once_the_coming_hour_has_begun(live, monkeypatch):
     assert live.btc_calls() == []
 
 
+def test_a_bob_still_on_an_older_epoch_is_reported_not_scanned(live, monkeypatch):
+    # 2026-12-02: bob.qubic.li answered while frozen in epoch 241; its indexing
+    # tick capped the scan before epoch 242 began and the page said "no-solutions".
+    scanned = []
+    monkeypatch.setattr(colony, "scan", lambda *a, **k: scanned.append(1) or {"calls": 0, "new": 0})
+
+    class Behind:
+        def status(self):
+            return {"currentProcessingEpoch": 239, "currentIndexingTick": 50}
+
+    st = colony.Tracker(live, FakeReplayer({"200:0": 4300, "300:1": 4200})).step(Behind(), ["x"])
+    assert st["state"] == "bob-behind" and "239" in st["detail"]
+    assert scanned == [] and live.btc_calls() == []
+
+    class Current:
+        def status(self):
+            return {"currentProcessingEpoch": 240}
+
+    st = colony.Tracker(live, FakeReplayer({"200:0": 4300, "300:1": 4200}, trits="0001")).step(Current(), ["x"])
+    assert st["state"] == "tracking", st
+
+
 def test_without_the_replayer_it_says_so(live, monkeypatch):
     monkeypatch.setattr(colony.Replayer, "available", staticmethod(lambda path="": False))
     st = colony.Tracker(live, FakeReplayer({})).step(object(), ["x"])
