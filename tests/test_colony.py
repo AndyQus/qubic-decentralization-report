@@ -261,6 +261,8 @@ def test_a_bob_still_on_an_older_epoch_is_reported_not_scanned(live, monkeypatch
     st = colony.Tracker(live, FakeReplayer({"200:0": 4300, "300:1": 4200})).step(Behind(), ["x"])
     assert st["state"] == "bob-behind" and "239" in st["detail"]
     assert scanned == [] and live.btc_calls() == []
+    # not recorded: the next node's step may take minutes, the page must not show this one's state
+    assert (live.colony_status() or {}).get("state") != "bob-behind"
 
     class Current:
         def status(self):

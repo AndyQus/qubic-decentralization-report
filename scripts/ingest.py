@@ -99,6 +99,7 @@ def start_colony_tracker(store: Store, interval: int) -> threading.Thread:
     from qdr.tickstream import bob_urls
 
     tracker = colony.Tracker(store)
+    last_good: list[str] = []          # the node that served the last step, asked first
 
     def loop() -> None:
         while True:
@@ -106,7 +107,9 @@ def start_colony_tracker(store: Store, interval: int) -> threading.Thread:
             try:
                 peers = antnode.fetch_peers()
                 state = None
-                for url in bob_urls():
+                urls = bob_urls()
+                urls = [u for u in last_good if u in urls] + [u for u in urls if u not in last_good]
+                for url in urls:
                     try:
                         state = tracker.step(BobClient(url=url, timeout=60), peers)
                     except Exception as e:      # this Bob node failed: try the next
@@ -115,7 +118,11 @@ def start_colony_tracker(store: Store, interval: int) -> threading.Thread:
                     # A node still on an older epoch answers, but has none of this
                     # epoch's solutions: the next one is asked as for a failure.
                     if state.get("state") not in ("error", "bob-behind"):
+                        last_good[:] = [url]
                         break
+                if state and state.get("state") == "bob-behind":
+                    # no node has reached the epoch: now the page should say so
+                    tracker.status(**state)
                 if state and state.get("state") not in ("tracking", "catching-up"):
                     print(f"[colony] {state.get('state')}: {state.get('detail', '')}", file=sys.stderr)
                 elif state and state.get("call") and state["call"].get("new"):

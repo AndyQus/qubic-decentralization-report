@@ -590,7 +590,11 @@ class Tracker:
         from qdr.bob import bob_epoch
         be = bob_epoch(bob)
         if be is not None and be < epoch:
-            return self.status(state="bob-behind", detail=f"Bob processes epoch {be}, the network {epoch}")
+            # Not recorded here: the next node may be current, and its step can
+            # take minutes -- the page would show this node's state meanwhile.
+            # The caller records it once no node has the epoch.
+            return {"state": "bob-behind", "epoch": epoch,
+                    "detail": f"Bob processes epoch {be}, the network {epoch}"}
 
         if epoch != self.epoch:
             self.rep.close()
