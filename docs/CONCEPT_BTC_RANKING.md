@@ -422,7 +422,7 @@ epoch 241 without its end-epoch log at the close: it was sealed by balance delta
 - **Watch loop:** chooses the node anew on every pass (`bob.pick_bob`), so also after an epoch
   change.
 - **Closing an epoch:** asks the other nodes before balance deltas get it.
-- **Repair:** a sealed epoch without a Bob log is re-derived hourly once a node has the complete
+- **Repair:** a sealed epoch without a Bob log (one of the last 4) is re-derived hourly once a node has the complete
   log (`pipeline.repair_revenue`). That heals epoch 241 from inside the image. The old computation
   stays stored beside it.
 - **Hard-coded values:** `antnode.PREDICTION_SWITCH_COMPUTORS` = 1 and `PREDICTION_MIN_CORRECT` = 50.

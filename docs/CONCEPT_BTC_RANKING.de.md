@@ -432,7 +432,7 @@ das richtige Endlog: 676 von 676 bezahlt, 180,56 Mrd. QU.
 - **Watch-Schleife:** wählt den Node bei jedem Durchlauf neu (`bob.pick_bob`), also auch nach einem
   Epochenwechsel.
 - **Abschluss einer Epoche:** fragt die übrigen Nodes, bevor Saldodifferenzen sie bekommen.
-- **Reparatur:** Eine versiegelte Epoche ohne Bob-Endlog wird stündlich neu abgeleitet, sobald ein
+- **Reparatur:** Eine versiegelte Epoche ohne Bob-Endlog (eine der letzten 4) wird stündlich neu abgeleitet, sobald ein
   Node das vollständige Log hat (`pipeline.repair_revenue`). So heilt Epoche 241 aus dem Image
   heraus. Die alte Rechnung bleibt daneben gespeichert.
 - **Feste Werte:** `antnode.PREDICTION_SWITCH_COMPUTORS` = 1 und `PREDICTION_MIN_CORRECT` = 50. Die

@@ -28,6 +28,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Closed epochs the watch loop re-derives from Bob when they were sealed without
+# its end-epoch log (pipeline.repair_revenue).
+REPAIR_EPOCHS = 4
 sys.path.insert(0, str(ROOT))
 
 from qdr import __version__, pipeline
@@ -639,7 +642,10 @@ def main() -> int:
                 if not args.no_bob and not args.bob:
                     # Chosen anew each pass: across an epoch change the node
                     # that was current may stay behind (pick_bob).
-                    bob = pick_bob(client.current_epoch()) or bob
+                    try:
+                        bob = pick_bob(client.current_epoch()) or bob
+                    except QubicRPCError:
+                        pass                    # keep the node of the last pass
                 # snapshot first: revenue for an epoch can only be derived if its
                 # boundary was actually observed, and a boundary is not replayable.
                 snap = pipeline.snapshot_epoch_balances(client, store)
@@ -663,13 +669,20 @@ def main() -> int:
                     done = pipeline.finalize(client, store, prev, registry, bob=bob)
                     if done:
                         print(f"           finalized epoch {prev}: {done['status']}")
-                elif bob is not None and time.time() >= repair_after.get(prev, 0):
-                    # sealed without a Bob log (no node had it at the boundary):
-                    # look again, hourly, until one serves it
-                    repair_after[prev] = time.time() + 3600
-                    done = pipeline.repair_revenue(client, store, prev, registry, bob=bob)
+                # Sealed without a Bob log (no node had it at the boundary): look
+                # again, hourly, until one serves it. The last REPAIR_EPOCHS closed
+                # epochs, so a node that stays out longer than a week still heals.
+                for old in range(prev, prev - REPAIR_EPOCHS, -1):
+                    if bob is None or time.time() < repair_after.get(old, 0):
+                        continue
+                    repair_after[old] = time.time() + 3600
+                    try:
+                        done = pipeline.repair_revenue(client, store, old, registry, bob=bob)
+                    except Exception as e:      # a repair must never stop the loop
+                        print(f"           repair of epoch {old} failed: {e}", file=sys.stderr)
+                        continue
                     if done:
-                        print(f"           re-derived epoch {prev} from {bob.url}: "
+                        print(f"           re-derived epoch {old} from {bob.url}: "
                               f"{(done.get('revenue_provenance') or {}).get('method')}")
                 if args.export_each:
                     # the static snapshots are a projection of the store; refreshing
