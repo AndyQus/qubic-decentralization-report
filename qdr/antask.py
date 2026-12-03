@@ -117,6 +117,27 @@ def identity_from_pubkey(pubkey_hex: str) -> str:
     return "".join(out)
 
 
+def pubkey_from_identity(identity: str) -> str:
+    """The 32-byte public key (hex) of a 60-letter identity: the inverse of
+    identity_from_pubkey. The checksum letters are checked, so a mistyped
+    identity raises ValueError instead of naming someone else's key."""
+    ident = identity.strip().upper()
+    if len(ident) != 60 or not ident.isalpha():
+        raise ValueError(f"not a 60-letter identity: {identity!r}")
+    out = b""
+    for i in range(4):
+        v = 0
+        for ch in reversed(ident[i * 14:(i + 1) * 14]):
+            v = v * 26 + (ord(ch) - ord("A"))
+        if v >= 1 << 64:
+            raise ValueError(f"not a valid identity: {identity!r}")
+        out += v.to_bytes(8, "little")
+    pk = out.hex()
+    if identity_from_pubkey(pk) != ident:
+        raise ValueError(f"identity checksum does not match: {identity!r}")
+    return pk
+
+
 def _http_get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "qubic-report"})
     with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT_S) as resp:

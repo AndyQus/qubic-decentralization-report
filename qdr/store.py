@@ -382,6 +382,40 @@ CREATE TABLE IF NOT EXISTS btc_calls_accuracy (
     made_at        INTEGER NOT NULL
 );
 
+-- The core's own count of BTC predictions (since v1.314.0, epoch 241; core doc
+-- 2.4a), read with message 84 for every computor of the epoch
+-- (qdr/prediction.py). One row per identity that has qualified, overwritten
+-- by every read that it answered: `answers` (168 bytes as hex, slot i is hour
+-- base_hour + 1 + i; 0 down, 1 up, 2 none) is final for every hour whose
+-- deadline passed before `read_at`, so the latest row holds the official
+-- answers of all closed hours, and `hours`/`correct` are the node's counters
+-- at `read_at`. Permanent: a node forgets the epoch once the next begins.
+CREATE TABLE IF NOT EXISTS prediction_identities (
+    epoch       INTEGER NOT NULL,
+    pubkey      TEXT NOT NULL,
+    identity    TEXT NOT NULL,
+    first_hour  INTEGER NOT NULL,   -- first hour counted for the identity
+    hours       INTEGER NOT NULL,   -- counted hours (node's counter)
+    correct     INTEGER NOT NULL,   -- correct hours (node's counter)
+    sol_tick    INTEGER,            -- the solution answering now
+    sol_index   INTEGER,
+    base_hour   INTEGER NOT NULL,
+    answers     TEXT NOT NULL,
+    read_at     INTEGER NOT NULL,
+    PRIMARY KEY (epoch, pubkey)
+);
+
+-- The last read of the official count per epoch: the phase reply (message 82)
+-- and how many computors were asked and answered.
+CREATE TABLE IF NOT EXISTS prediction_reads (
+    epoch      INTEGER PRIMARY KEY,
+    phase      TEXT NOT NULL,      -- JSON, antnode.parse_prediction_phase
+    queried    INTEGER NOT NULL,
+    answered   INTEGER NOT NULL,
+    qualified  INTEGER NOT NULL,
+    read_at    INTEGER NOT NULL
+);
+
 -- What the colony tracker is doing, for the API to report (one row).
 CREATE TABLE IF NOT EXISTS colony_status (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
@@ -1551,6 +1585,41 @@ class Store:
         with self._lock:
             rows = self._conn.execute(sql).fetchall()
         return [dict(r) for r in reversed(rows)]
+
+    # -- the core's official prediction count -------------------------------
+
+    def put_prediction_read(self, epoch: int, phase: dict, rows: list[dict], queried: int,
+                            answered: int, read_at: int) -> None:
+        """One read of the official count: the qualified identities' replies
+        (each replaces its earlier row) and the read's summary."""
+        import json as _json
+        with self._tx() as c:
+            c.executemany(
+                "INSERT OR REPLACE INTO prediction_identities (epoch,pubkey,identity,first_hour,hours,correct,"
+                "sol_tick,sol_index,base_hour,answers,read_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                [(int(epoch), r["pubkey"], r["identity"], int(r["first_hour"]), int(r["hours"]),
+                  int(r["correct"]), r.get("sol_tick"), r.get("sol_index"), int(r["base_hour"]),
+                  r["answers"], int(read_at)) for r in rows])
+            c.execute("INSERT OR REPLACE INTO prediction_reads (epoch,phase,queried,answered,qualified,read_at) "
+                      "VALUES (?,?,?,?,?,?)",
+                      (int(epoch), _json.dumps(phase), int(queried), int(answered), len(rows), int(read_at)))
+
+    def prediction_identities(self, epoch: int) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute("SELECT * FROM prediction_identities WHERE epoch=?", (int(epoch),)).fetchall()
+        return [dict(r) for r in rows]
+
+    def prediction_read(self, epoch: Optional[int] = None) -> Optional[dict]:
+        """The last read of `epoch`, or of the newest epoch read."""
+        import json as _json
+        sql = "SELECT * FROM prediction_reads " + ("WHERE epoch=?" if epoch is not None else "ORDER BY epoch DESC LIMIT 1")
+        with self._lock:
+            r = self._conn.execute(sql, (int(epoch),) if epoch is not None else ()).fetchone()
+        if not r:
+            return None
+        out = dict(r)
+        out["phase"] = _json.loads(out["phase"])
+        return out
 
     def set_colony_status(self, state: dict, at: int) -> None:
         import json as _json

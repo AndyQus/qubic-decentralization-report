@@ -136,6 +136,39 @@ def start_colony_tracker(store: Store, interval: int) -> threading.Thread:
     return t
 
 
+def start_prediction_reader(client, store: Store) -> threading.Thread:
+    """Read the core's own count of BTC predictions (message 84 for every
+    computor) shortly after each hour's deadline, so every closed hour is read
+    once its answers are final (qdr/prediction.py). About a minute per read;
+    the computor list is fetched once per epoch."""
+    from qdr import antnode, prediction
+
+    cache: dict[int, list[str]] = {}
+
+    def computors(epoch: int) -> list[str]:
+        if epoch not in cache:
+            cache.clear()
+            cache[epoch] = list(client.computors(epoch))
+        return cache[epoch]
+
+    def loop() -> None:
+        while True:
+            try:
+                got = prediction.read(store, antnode.fetch_peers(), computors)
+                if got.get("state") == "read":
+                    print(f"[prediction] epoch {got['epoch']}: {got['qualified']} qualified, "
+                          f"{got['answered']} of {got['queried']} computors answered")
+                elif got.get("state") != "training":
+                    print(f"[prediction] {got.get('state')}", file=sys.stderr)
+            except Exception as e:      # other people's nodes: never kill the worker
+                print(f"[prediction] read failed: {e}", file=sys.stderr)
+            time.sleep(max(30.0, prediction.next_read_at(time.time()) - time.time()))
+
+    t = threading.Thread(target=loop, name="prediction-reader", daemon=True)
+    t.start()
+    return t
+
+
 def start_price_sampler(client, store: Store, interval: int) -> threading.Thread:
     """Sample the market on its own timer, in the background.
 
@@ -639,6 +672,9 @@ def main() -> int:
         if not args.no_colony and os.environ.get("QDR_COLONY", "1") != "0":
             start_colony_tracker(store, args.colony_interval)
             print(f"           colony calls tracked every {args.colony_interval}s")
+        if os.environ.get("QDR_PREDICTION", "1") != "0":
+            start_prediction_reader(client, store)
+            print("           the core's official prediction count read after every deadline")
         if not args.no_price:
             start_price_sampler(client, store, args.price_interval)
             print(f"           market price polled every {args.price_interval}s "

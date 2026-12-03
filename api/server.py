@@ -628,6 +628,14 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     `training` until enough computors have qualified (226 in v1.314.0, the first
     one since v1.315.0, epoch 242), then `prediction`, when the core counts each
     identity's hits itself (core doc 2.4a).
+
+    `official` is that count, read from the nodes after every deadline
+    (message 84 for every computor) and set beside ours, never mixed in: the
+    core's deadline for an hour is 9 minutes into it, ours before it begins.
+    `ranking` is the core's ranking now, `hours` every closed hour with the
+    computors' vote and the answer of the core's #1 (once one has 50 correct
+    hours), `stats` both and ours on the same hours, `check` how many
+    identities' counters the rebuild reproduces (docs/CONCEPT_BTC_RANKING.md 12).
     """
     import time as _t
 
@@ -643,10 +651,12 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     if not data or data.get("status") != "live":
         return {"status": "unavailable", "reason": (data or {}).get("reason") or "no node answered",
                 "record": record, "call": _current_call(store, view, None),
-                "stats": view["stats"] if not compact else _headline(view["stats"])}
+                "stats": view["stats"] if not compact else _headline(view["stats"]),
+                "official": None if compact else _official(store, view, None, now)}
     task = data.get("task") or {}
     btc_part = data.get("btc") or {}
     hours = [h for h in btc_part.get("hours") or [] if h.get("live") or not compact]
+    next_hour = (task.get("oracle") or {}).get("next_hour")
     return {
         "status": "live",
         "stale": bool(data.get("stale")),
@@ -664,11 +674,38 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
         # 241 or when no node answered.
         "prediction": data.get("prediction"),
         "hours": _with_calls(hours, view),
-        "call": _current_call(store, view, (task.get("oracle") or {}).get("next_hour")),
+        "call": _current_call(store, view, next_hour),
         "stats": _headline(view["stats"]) if compact else view["stats"],
         "record": record,
+        # The core's official count beside ours (qdr/prediction.py): its
+        # ranking, each closed hour's leader answer and computor vote, rates.
+        "official": None if compact else _official(store, view, next_hour, now),
         "price_source": antask_price_source(),
     }
+
+
+_official_cache: dict = {}
+
+
+def _official(store, view: dict, next_hour, now: int) -> Optional[dict]:
+    """The core's own count (v1.314.0+), rebuilt from the stored message-84
+    reads; cached until a new read, a new hour or a minute has passed."""
+    from qdr import prediction
+
+    rd = store.prediction_read()
+    if rd is None:
+        return None
+    hours = store.btc_hours(epoch=int(rd["epoch"]))
+    key = (rd["read_at"], len(hours), next_hour, len(view["by_hour"]))
+    hit = _official_cache.get("v")
+    if hit and hit[0] == key and now - hit[1] < 60:
+        return hit[2]
+    try:
+        out = prediction.view(store, hours, view["by_hour"], int(next_hour) if next_hour else None, now)
+    except Exception as e:          # never let the official count take the page down
+        out = {"error": str(e)[:200]}
+    _official_cache["v"] = (key, now, out)
+    return out
 
 
 @app.get("/v1/btc/summary", tags=["service"], summary="The colony's BTC calls in a few lines")

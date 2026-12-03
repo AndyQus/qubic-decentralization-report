@@ -427,3 +427,55 @@ epoch 241 without its end-epoch log at the close: it was sealed by balance delta
   stays stored beside it.
 - **Hard-coded values:** `antnode.PREDICTION_SWITCH_COMPUTORS` = 1 and `PREDICTION_MIN_CORRECT` = 50.
   The reply to message 82 does not carry these two values, so they must follow the core by hand.
+
+## 12. The official count beside ours (v0.18.0, 2026-12-03)
+
+**Occasion:** on 3 Dec Martis asked on Discord whether the page needs a 55 % majority for a call,
+and whether our calls are for the next hour rather than the running one with its X:09 deadline.
+Answer: no majority, no threshold (the "55" on the page is the minutes of lead time), and yes, our
+calls are for the next hour. The core counts with a different deadline. Both are measured
+correctly, but they measure different things. So both are now shown side by side.
+
+| | This page | core v1.315.0 |
+|---|---|---|
+| For which hour | the next one | the running one |
+| Fixed from | ~55 min before the hour begins | H−1:09, 9 min into the move |
+| Already known | nothing of the move | the price at its start (~65 % alone per #1095) |
+| Unit | one network, chosen by record | every qualified identity |
+
+**Reading:** message 84 for each of the epoch's 676 computors, shortly after every deadline
+(X:10:30) and at least every 30 minutes (`scripts/ingest.py`, thread `prediction-reader`). Measured
+on 3 Dec: 676 of 676 answer, 149 qualified, 17–78 s per pass with 8 connections at a time. The
+identities of the solutions are computors: the board's four identities were all in the computor
+list, and message 84 answered for all of them (the open question from §10 is settled). Switch off
+with `QDR_PREDICTION=0`.
+
+**Storing:** `prediction_identities`, one row per qualified identity and epoch, overwritten by every
+read, plus `prediction_reads` (phase, asked, answered). Answers of closed hours never change. So the
+newest reply holds the final answers of every hour closed before it was read. A reply read before an
+hour's deadline does not count for that hour (`read` < `participants`).
+
+**Rebuilding (`qdr/prediction.py`):** from the answers and the stored BTC hours, for every closed
+hour:
+
+- **Vote:** ▲/▼/no answer of all identities taking part. The majority is our summary; the core
+  itself does not vote. A tie gives no call.
+- **Official #1:** the identity leading the core's accuracy ranking when the hour closed (from 50
+  correct hours; higher accuracy, then more counted hours). Its counters follow from its answers on
+  the hours before. The core breaks further ties by shift, error and tick of the best solution;
+  message 84 names only the solution answering now, so its tick stands in.
+- **Check:** each identity's first `hours` counted hours must give exactly its `correct` from our
+  data. First run: **149 of 149** match.
+
+First state (epoch 242, 30 hours): computor vote 17 of 30 (56.7 %); on the same 17 hours as our
+calls both 11 of 17. There is no #1 by accuracy yet; the best identity has 22 of 30. At a little over
+50 % it takes about 100 hours to reach 50 correct, so towards the end of the epoch.
+
+**API:** `/v1/btc` → `official` with `ranking` (the ranking now, from the node's counters, with the
+answers for the running and the next hour), `hours` (every closed hour), `open`, `stats` (`leader`,
+`majority`, `vs_leader`, `vs_majority`: our calls and the core's on the same hours) and `check`.
+
+**Page:** under each slot of the call card a line "core: ▲ x · ▼ y of n computors" with final/open
+until. Plus a card of its own, "The official count (core)", below the best computors: chips, the
+comparison table on the same hours and the core's ranking. Our calls and rates stay unchanged:
+nothing from the official count flows into them.

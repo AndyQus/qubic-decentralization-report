@@ -365,6 +365,26 @@ def query_prediction_identity(ip: str, pubkey_hex: str, timeout: float = DEFAULT
     return out
 
 
+def query_prediction_identities(ips: list[str], pubkeys: list[str], workers: int = 8,
+                                timeout: float = 5.0) -> dict[str, dict]:
+    """Message 84 for many identities: {pubkey: reply}. One connection per
+    identity, `workers` at a time, on the first node; whoever it did not answer
+    is asked on the next node, and so on. Measured 2026-12-03: 40 computors in
+    4 s with 8 workers, so all 676 take about a minute."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    out: dict[str, dict] = {}
+    left = list(pubkeys)
+    for ip in ips:
+        if not left:
+            break
+        with ThreadPoolExecutor(max(1, workers)) as ex:
+            got = list(ex.map(lambda pk: (pk, query_prediction_identity(ip, pk, timeout)), left))
+        out.update({pk: r for pk, r in got if r is not None})
+        left = [pk for pk, r in got if r is None]
+    return out
+
+
 REQUEST_TICK_DATA = 16
 BROADCAST_FUTURE_TICK_DATA = 8
 # TickData: 16 header bytes, timelock, 4096 transaction digests, 1024 contract fees,

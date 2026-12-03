@@ -444,6 +444,20 @@ body { background: var(--bg); }
 .bd-sum b { color: var(--text); font-family: var(--mono); }
 .bd-sum .ov-chip.key { border-color: var(--accent); }
 .bd-empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
+/* The core's official count: a line under each call slot, a comparison table
+   and the core's ranking with each computor's answers for the two hours. */
+.slot .txt.co-line { grid-column: 3; font-size: 12.5px; margin-top: -4px; cursor: help; }
+.slot .txt.co-line b { font-family: var(--mono); }
+.slot .txt.co-line .up { color: var(--hit); } .slot .txt.co-line .down { color: var(--miss); }
+#co-sum b { color: var(--text); font-family: var(--mono); }
+#co-sum .ov-chip.key { border-color: var(--accent); }
+#co-cmp, #co-rank { margin-top: 14px; }
+.co-ah { display: inline-flex; gap: 6px; }
+.co-ah .bd-g { display: inline-grid; }
+.co-ah .bd-g.final { border-style: solid; border-color: var(--text); }
+.co-rk { font-size: 11px; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
+.co-id { font-family: var(--mono); color: var(--text); text-decoration: none; white-space: nowrap; }
+.co-id:hover { text-decoration: underline; }
 @media (max-width: 700px) {
   /* Phones: the identity and the rate on one line, the strip and the range each full width below. */
   .bd-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id pct" "strip ahead" "iv iv"; gap: 6px 10px; padding: 10px 0; }
@@ -592,11 +606,13 @@ body { background: var(--bg); }
             <div class="lbl"><span data-i18n="slotRun">Running</span><b id="run-when">–</b></div>
             <div class="g" id="run-g" aria-hidden="true">?</div>
             <div class="txt" id="run-txt"></div>
+            <div class="txt co-line" id="run-co" hidden></div>
           </div>
           <div class="slot">
             <div class="lbl"><span data-i18n="slotNext">Next</span><b id="up-when">–</b></div>
             <div class="g" id="up-g" aria-hidden="true">?</div>
             <div class="txt" id="up-txt"></div>
+            <div class="txt co-line" id="up-co" hidden></div>
           </div>
           <div class="progress" id="progress" hidden><div class="bar"><i id="prog-bar"></i></div><span id="prog-txt"></span></div>
         </div>
@@ -684,6 +700,16 @@ body { background: var(--bg); }
       <span><i class="bl-up"></i><span data-i18n="bdLgUp">always up, same hours</span></span>
     </div>
     <p class="note" id="bd-note"></p>
+  </section>
+
+  <!-- ── The core's official count, beside ours: other deadline, other unit ── -->
+  <section class="card" id="core-card">
+    <h2 data-i18n="coTitle">The official count (core)</h2>
+    <p class="desc" data-i18n="coDesc">Since v1.314.0 the network counts predictions itself, per computor. Its deadline is different from ours: a computor can still answer for an hour until 9 minutes after that hour has begun, when the price at its start is already on-chain. This page's own calls are fixed before the hour begins. Both are shown, so you can compare them.</p>
+    <div class="ov-sum" id="co-sum"></div>
+    <div id="co-cmp"></div>
+    <div id="co-rank"><div class="skel head"></div><div class="skel"></div><div class="skel"></div></div>
+    <p class="note" id="co-note"></p>
   </section>
 
   <!-- ── The tape ─────────────────────────────────────────────────────── -->
@@ -839,7 +865,24 @@ body { background: var(--bg); }
       bdIvTip: "{h} of {n} right ({a} abstained) · {p} · with 95 % certainty between {lo} and {hi}",
       bdIdTip: "{id}\nBest network: tick {tick} · {err} errors over the year frame\nOpens the identity in the Qubic explorer",
       bdEmpty: "No computor has a record yet: a network needs hours it could not have known — the first ones after it was mined.",
-      bdNote: "Looking back, single networks reach over 70 % — but a short record says little about the next hours: whoever was best over {w} hours often is not afterwards (regression to the mean). That is why the range matters more than the dot, and why the actual calls are shown beside it. This page rebuilds {n} lineages at a time and moves on through the identities over the epoch, so more computors gather here — but not all 676; the network's own official count per computor will be shown as soon as the core publishes it.",
+      bdNote: "Looking back, single networks reach over 70 % — but a short record says little about the next hours: whoever was best over {w} hours often is not afterwards (regression to the mean). That is why the range matters more than the dot, and why the actual calls are shown beside it. This page rebuilds {n} lineages at a time and moves on through the identities over the epoch, so more computors gather here — but not all 676; the network's own count covers every computor and is shown below.",
+      coTitle: "The official count (core)",
+      coDesc: "Since v1.314.0 the network counts predictions itself, per computor. Its deadline is different from ours: a computor can still answer for an hour until 9 minutes after that hour has begun, when the price at its start is already on-chain. This page's own calls are fixed before the hour begins. Both are shown, so you can compare them.",
+      coLine: "core: ▲ {u} · ▼ {d} of {n} computors", coLineLead: "#1 {c}", coFinal: "final", coOpen: "open until {t}",
+      coLineTip: "The network's own answers for this hour: how the qualified computors answered (the core counts each one separately; the vote is only a summary) and, once a computor is ranked by accuracy, the answer of the core's #1. They are final {m} minutes before the hour ends — 9 minutes into the hour, after the price at its start is on-chain. This page's own call above was fixed before the hour began.",
+      coLead: "Official #1: {p} ({h} of {n})", coLeadTip: "The answer of the computor leading the core's accuracy ranking when each hour closed — the identity the core would seat first.",
+      coLeadNone: "Official #1: from {m} correct hours", coLeadNoneTip: "The core ranks by accuracy only once a computor has {m} correct hours; no one has yet (the best: {c} of {n}). Until then it ranks by training score, so there is no #1 by prediction yet.",
+      coVote: "Computor vote: {p} ({h} of {n})", coVoteTip: "The majority of all qualified computors' official answers for each hour, fixed at the core's deadline. The core does not vote; this is a summary of its answers.",
+      coOurs: "Our calls, same {n} hours: {p}", coOursTip: "This page's calls on exactly the hours the computor vote was judged — fixed before each hour began, about an hour earlier than the core's deadline.",
+      coQual: "{q} qualified · {a} answered", coQualTip: "Computors that have qualified for the prediction (a solution with at most 3504 errors), and how many of the epoch's 676 computors the node answered for at the last read.",
+      coCmpTitle: "Ours and the core's, on the same hours",
+      coRowOurs: "This page (before the hour) · {n} h", coRowVote: "Computor vote (core deadline)", coRowLead: "Official #1 (core deadline)",
+      coRankTitle: "The core's ranking now", coHCorrect: "Correct / counted", coHAcc: "Accuracy",
+      coRanked: "ranked", coRankedTip: "Ranked by accuracy: {m} correct hours reached. The rest are listed by accuracy here; the core orders them by training score.",
+      coAhFinal: "{h} · answered {c} — final (deadline passed)", coAhOpen: "{h} · answers {c} for now — open until the deadline",
+      coEmpty: "No official count read yet: the worker reads every computor from the nodes after each hour's deadline.",
+      coTraining: "The network is still in training this epoch; the core counts nothing yet.",
+      coNote: "Counted by the core's rules: an answer is final {m} minutes before its hour ends; no answer counts as wrong; ranked by accuracy from {mc} correct hours; the computor seats are given from this ranking. Read from the nodes after every deadline (message 84) — last read {t}: {a} of {q} computors answered, {n} qualified. Rebuilt from those answers and the stored hours, the core's counters match the node's for {ok} of {c} computors.",
       netPicked: "Right now the network from tick {tick} calls: {hits} of {dec} right on the last {w} hours it could not have known ({ab} abstained) — at least {lo} % allowing for luck. Over the year frame it has {err} errors, shift {shift}.",
       netFallback: "No network has {m} judged hours yet, so the best-score network calls: {err} errors over the year frame ({pct} % right on the hours it was mined against — a fit, not a forecast), shift {shift}.",
       rankTitle: "Rebuilt networks by record · last {w} hours", rankNet: "Network (tick)", rankRight: "Right",
@@ -855,7 +898,7 @@ body { background: var(--bg); }
       phTrain: "Network in training: {q} of {n} computors qualified for the prediction ⓘ",
       phTrainTip: "Since v1.314.0 (epoch 241) the core counts predictions itself. An epoch starts in training. Only a solution with at most {th} errors in its frame answers, at any shift; an identity qualifies with its first one. As soon as the number of qualified computors reaches {n}, the epoch switches to prediction (not when 24 hours or less are left): from then on the core counts each identity's correct hours, ranks by accuracy from {mc} correct hours, and gives the computor seats from that ranking. Until then this page's own count is the only one.",
       phPred: "Network in prediction since {t}: the core counts every identity's hits itself ⓘ",
-      phPredTip: "The epoch switched in tick {tick}; {q} computors have qualified so far. Each qualified identity's network answers up or down for every coming hour; only a solution with at most {th} errors changes those answers, and an answer is final {d} minutes before the hour ends, when the price at the hour's start is usually already stored on-chain. The core counts correct and counted hours per identity, ranks by accuracy from {mc} correct hours (a missing answer counts as wrong) and gives the computor seats from that ranking. This page's calls are still made by its own rule; the official ranking will be shown next to it.",
+      phPredTip: "The epoch switched in tick {tick}; {q} computors have qualified so far. Each qualified identity's network answers up or down for every coming hour; only a solution with at most {th} errors changes those answers, and an answer is final {d} minutes before the hour ends, when the price at the hour's start is usually already stored on-chain. The core counts correct and counted hours per identity, ranks by accuracy from {mc} correct hours (a missing answer counts as wrong) and gives the computor seats from that ranking. This page's calls are still made by its own rule, fixed before the hour begins; the official count is shown next to it.",
       capTip: "Each epoch has room for {n} hourly calls: the networks are mined on {n} hours, from {from} to {to}. The hours after that until the epoch changes ({end}) get no call — not on this page, and not in the network itself (qubic/core predicts the same {n} hours). Calls resume in the new epoch once its networks are rebuilt.",
       progTxt: "rebuilding the best-score network's lineage: {d} of {n} checked · about {m} min left",
       callWhen: "Each call is fixed as soon as the hour before it is on-chain — about 55 min before its own hour begins, so it sees none of the move it calls.",
@@ -968,7 +1011,24 @@ body { background: var(--bg); }
       bdIvTip: "{h} von {n} richtig ({a} Enthaltungen) · {p} · mit 95 % Sicherheit zwischen {lo} und {hi}",
       bdIdTip: "{id}\nBestes Netz: Tick {tick} · {err} Fehler über den Jahresrahmen\nÖffnet die Identität im Qubic-Explorer",
       bdEmpty: "Noch hat kein Computor eine Bilanz: ein Netz braucht Stunden, die es nicht kennen konnte — die ersten nach seinem Mining.",
-      bdNote: "Im Rückblick kommen einzelne Netze auf über 70 % — aber eine kurze Bilanz sagt wenig über die nächsten Stunden: wer über {w} Stunden der Beste war, ist es danach oft nicht mehr (Regression zur Mitte). Deshalb zählt die Spanne mehr als der Punkt, und deshalb stehen die tatsächlichen Tipps daneben. Diese Seite baut gleichzeitig {n} Linien nach und wechselt im Lauf der Epoche zwischen den Identitäten, so kommen hier mehr Computoren zusammen — aber nicht alle 676; die offizielle Zählung des Netzwerks pro Computor kommt dazu, sobald der Core sie veröffentlicht.",
+      bdNote: "Im Rückblick kommen einzelne Netze auf über 70 % — aber eine kurze Bilanz sagt wenig über die nächsten Stunden: wer über {w} Stunden der Beste war, ist es danach oft nicht mehr (Regression zur Mitte). Deshalb zählt die Spanne mehr als der Punkt, und deshalb stehen die tatsächlichen Tipps daneben. Diese Seite baut gleichzeitig {n} Linien nach und wechselt im Lauf der Epoche zwischen den Identitäten, so kommen hier mehr Computoren zusammen — aber nicht alle 676; die offizielle Zählung des Netzwerks umfasst jeden Computor und steht weiter unten.",
+      coTitle: "Die offizielle Zählung (Core)",
+      coDesc: "Seit v1.314.0 zählt das Netzwerk die Vorhersagen selbst, pro Computor. Seine Frist ist eine andere als unsere: Ein Computor kann für eine Stunde noch bis 9 Minuten nach ihrem Beginn antworten, wenn der Preis zu ihrem Start schon on-chain steht. Die Tipps dieser Seite stehen fest, bevor die Stunde beginnt. Beides steht hier, damit du es vergleichen kannst.",
+      coLine: "Core: ▲ {u} · ▼ {d} von {n} Computoren", coLineLead: "Nr. 1 {c}", coFinal: "endgültig", coOpen: "offen bis {t}",
+      coLineTip: "Die eigenen Antworten des Netzwerks für diese Stunde: wie die qualifizierten Computoren geantwortet haben (der Core zählt jeden einzeln; die Abstimmung ist nur eine Zusammenfassung) und, sobald ein Computor nach Trefferquote gerankt ist, die Antwort der Nr. 1 des Cores. Sie stehen {m} Minuten vor dem Ende der Stunde fest — 9 Minuten nach ihrem Beginn, wenn der Preis zu ihrem Start schon on-chain ist. Der Tipp dieser Seite oben stand fest, bevor die Stunde begann.",
+      coLead: "Offizielle Nr. 1: {p} ({h} von {n})", coLeadTip: "Die Antwort des Computors, der beim Schließen jeder Stunde die Trefferquoten-Rangliste des Cores anführte — die Identität, die der Core zuerst setzen würde.",
+      coLeadNone: "Offizielle Nr. 1: ab {m} Treffern", coLeadNoneTip: "Der Core rankt erst nach Trefferquote, wenn ein Computor {m} getroffene Stunden hat; das hat noch keiner (der beste: {c} von {n}). Bis dahin rankt er nach dem Trainings-Score, eine Nr. 1 nach Vorhersage gibt es also noch nicht.",
+      coVote: "Computor-Abstimmung: {p} ({h} von {n})", coVoteTip: "Die Mehrheit der offiziellen Antworten aller qualifizierten Computoren für jede Stunde, festgelegt zur Frist des Cores. Der Core selbst stimmt nicht ab; das ist eine Zusammenfassung seiner Antworten.",
+      coOurs: "Unsere Tipps, dieselben {n} Std.: {p}", coOursTip: "Die Tipps dieser Seite auf genau den Stunden, auf denen die Computor-Abstimmung ausgewertet wurde — jeweils festgelegt, bevor die Stunde begann, rund eine Stunde vor der Frist des Cores.",
+      coQual: "{q} qualifiziert · {a} geantwortet", coQualTip: "Computoren, die sich für die Vorhersage qualifiziert haben (eine Lösung mit höchstens 3504 Fehlern), und für wie viele der 676 Computoren der Epoche die Node beim letzten Lesen geantwortet hat.",
+      coCmpTitle: "Unsere und die des Cores, auf denselben Stunden",
+      coRowOurs: "Diese Seite (vor der Stunde) · {n} Std.", coRowVote: "Computor-Abstimmung (Frist des Cores)", coRowLead: "Offizielle Nr. 1 (Frist des Cores)",
+      coRankTitle: "Die Rangliste des Cores jetzt", coHCorrect: "Getroffen / gezählt", coHAcc: "Trefferquote",
+      coRanked: "gerankt", coRankedTip: "Nach Trefferquote gerankt: {m} getroffene Stunden erreicht. Die übrigen stehen hier nach Trefferquote; der Core ordnet sie nach dem Trainings-Score.",
+      coAhFinal: "{h} · geantwortet {c} — endgültig (Frist vorbei)", coAhOpen: "{h} · antwortet vorerst {c} — offen bis zur Frist",
+      coEmpty: "Noch keine offizielle Zählung gelesen: Der Worker liest nach jeder Frist alle Computoren von den Nodes.",
+      coTraining: "Das Netzwerk ist in dieser Epoche noch im Training; der Core zählt noch nichts.",
+      coNote: "Gezählt nach den Regeln des Cores: Eine Antwort steht {m} Minuten vor dem Ende ihrer Stunde fest; keine Antwort zählt als falsch; ab {mc} Treffern wird nach Trefferquote gerankt; die Computor-Plätze werden nach dieser Rangliste vergeben. Nach jeder Frist von den Nodes gelesen (Nachricht 84) — zuletzt {t}: {a} von {q} Computoren haben geantwortet, {n} sind qualifiziert. Aus diesen Antworten und den gespeicherten Stunden nachgerechnet, stimmen die Zähler des Cores bei {ok} von {c} Computoren mit denen der Node überein.",
       netPicked: "Gerade tippt das Netz aus Tick {tick}: {hits} von {dec} richtig auf den letzten {w} Stunden, die es nicht kennen konnte ({ab} Enthaltungen) — nach Abzug von Glück mindestens {lo} %. Über den Jahresrahmen hat es {err} Fehler, Shift {shift}.",
       netFallback: "Noch hat kein Netz {m} ausgewertete Stunden, deshalb tippt das Netz mit dem besten Score: {err} Fehler über den Jahresrahmen ({pct} % richtig auf den Stunden, gegen die es gemined wurde — eine Anpassung, keine Prognose), Shift {shift}.",
       rankTitle: "Nachgebaute Netze nach Bilanz · letzte {w} Stunden", rankNet: "Netz (Tick)", rankRight: "Richtig",
@@ -984,7 +1044,7 @@ body { background: var(--bg); }
       phTrain: "Netzwerk in der Trainingsphase: {q} von {n} Computoren für die Vorhersage qualifiziert ⓘ",
       phTrainTip: "Seit v1.314.0 (Epoche 241) zählt der Core Vorhersagen selbst. Eine Epoche beginnt im Training. Nur eine Lösung mit höchstens {th} Fehlern in ihrem Fenster antwortet, bei jedem Shift; mit der ersten qualifiziert sich eine Identität. Sobald die Zahl qualifizierter Computoren {n} erreicht, schaltet die Epoche in die Vorhersage um (nicht mehr, wenn höchstens 24 Stunden übrig sind): Ab dann zählt der Core die getroffenen Stunden jeder Identität, rankt ab {mc} Treffern nach Trefferquote und vergibt die Computor-Plätze nach dieser Rangliste. Bis dahin ist die Zählung dieser Seite die einzige.",
       phPred: "Netzwerk in der Vorhersagephase seit {t}: der Core zählt die Treffer jeder Identität selbst ⓘ",
-      phPredTip: "Die Epoche hat in Tick {tick} umgeschaltet; bisher haben sich {q} Computoren qualifiziert. Das Netz jeder qualifizierten Identität antwortet für jede kommende Stunde mit Up oder Down; nur eine Lösung mit höchstens {th} Fehlern ändert diese Antworten, und eine Antwort steht {d} Minuten vor dem Ende der Stunde fest – dann ist der Preis zu Beginn der Stunde meist schon on-chain gespeichert. Der Core zählt getroffene und gezählte Stunden je Identität, rankt ab {mc} Treffern nach Trefferquote (keine Antwort zählt als falsch) und vergibt die Computor-Plätze nach dieser Rangliste. Die Tipps dieser Seite macht weiter ihre eigene Regel; die offizielle Rangliste wird daneben gezeigt.",
+      phPredTip: "Die Epoche hat in Tick {tick} umgeschaltet; bisher haben sich {q} Computoren qualifiziert. Das Netz jeder qualifizierten Identität antwortet für jede kommende Stunde mit Up oder Down; nur eine Lösung mit höchstens {th} Fehlern ändert diese Antworten, und eine Antwort steht {d} Minuten vor dem Ende der Stunde fest – dann ist der Preis zu Beginn der Stunde meist schon on-chain gespeichert. Der Core zählt getroffene und gezählte Stunden je Identität, rankt ab {mc} Treffern nach Trefferquote (keine Antwort zählt als falsch) und vergibt die Computor-Plätze nach dieser Rangliste. Die Tipps dieser Seite macht weiter ihre eigene Regel, festgelegt vor Beginn der Stunde; die offizielle Zählung steht daneben.",
       capTip: "Jede Epoche hat Platz für {n} Stunden-Tipps: Die Netze werden auf {n} Stunden gemined, von {from} bis {to}. Die Stunden danach bis zum Epochenwechsel ({end}) bekommen keinen Tipp — weder auf dieser Seite noch im Netzwerk selbst (qubic/core sagt dieselben {n} Stunden voraus). In der neuen Epoche geht es weiter, sobald ihre Netze nachgebaut sind.",
       progTxt: "Nachbau der Linie des Score-besten Netzes: {d} von {n} geprüft · noch ca. {m} Min.",
       callWhen: "Jeder Tipp wird festgelegt, sobald die Stunde davor on-chain ist — rund 55 Min. bevor seine eigene Stunde beginnt; von ihrer Bewegung sieht er nichts.",
@@ -1268,6 +1328,8 @@ body { background: var(--bg); }
     } else {
       $("up-txt").textContent = ok ? t("sUpNone", { t: hm(o.next_at) }) : "";
     }
+    coLine($("run-co"), ok ? o.next_hour : null);
+    coLine($("up-co"), ok ? o.next_hour + 1 : null);
     var pr = c.progress, prog = $("progress");
     if (pr && pr.total && pr.done < pr.total) {
       prog.hidden = false;
@@ -1500,7 +1562,7 @@ body { background: var(--bg); }
     renderStatus();
     if (!D) return;
     setLoading(false);
-    renderKpis(); renderNext(); renderDay(); renderBoard(); renderTape(); renderRecord(); renderHits();
+    renderKpis(); renderNext(); renderDay(); renderBoard(); renderCore(); renderTape(); renderRecord(); renderHits();
   }
 
   /* ── The best computors ────────────────────────────────────────────
@@ -1586,6 +1648,90 @@ body { background: var(--bg); }
     });
     box.innerHTML = h;
     $("bd-note").textContent = t("bdNote", { w: fmtInt(w), n: fmtInt(bd.line_count || sel.line_count || 4) });
+  }
+
+  /* ── The core's official count ─────────────────────────────────────
+     Read from the nodes (message 84) after every deadline: each qualified
+     computor's answers and counters. Shown beside ours, never mixed in: the
+     core's deadline lies 9 minutes into the hour, ours before it begins. */
+  function coHour(h) {
+    var o = (D && D.official) || null;
+    if (!o || h == null) return null;
+    var all = (o.hours || []).concat(o.open || []);
+    for (var i = all.length - 1; i >= 0; i--) if (all[i].hour === h) return all[i];
+    return null;
+  }
+  function coLine(el, h) {
+    var x = coHour(h);
+    if (!x || !x.read) { el.hidden = true; return; }
+    var closed = x.closes_at == null, a = { u: fmtInt(x.ups), d: fmtInt(x.downs), n: fmtInt(x.read) };
+    var s = t("coLine", a).replace("▲", '<span class="up">▲</span>').replace("▼", '<span class="down">▼</span>');
+    if (x.leader) s += " · " + esc(t("coLineLead", { c: GLYPH[x.leader.answer] }));
+    s += " · " + esc(closed ? t("coFinal") : t("coOpen", { t: hm(x.closes_at) }));
+    el.innerHTML = s;
+    el.title = t("coLineTip", { m: Math.round(((D.official || {}).deadline_s || 3060) / 60) });
+    el.hidden = false;
+  }
+  function renderCore() {
+    var o = (D && D.official) || null, sum = $("co-sum"), cmp = $("co-cmp"), box = $("co-rank"), note = $("co-note");
+    var pc = function (v) { return v == null ? "–" : (Math.round(v * 1000) / 10).toLocaleString(locale()) + " %"; };
+    if (!o || o.error || o.phase !== "prediction" || !(o.ranking || []).length) {
+      sum.innerHTML = ""; cmp.innerHTML = "";
+      box.innerHTML = '<div class="bd-empty">' + esc(t(o && o.phase === "training" ? "coTraining" : "coEmpty")) + "</div>";
+      note.textContent = "";
+      return;
+    }
+    var st = o.stats || {}, lead = st.leader || {}, vote = st.majority || {}, vm = st.vs_majority || {}, vl = st.vs_leader || {};
+    var chip = function (txt, tip, key) {
+      return '<span class="ov-chip' + (key ? " key" : "") + '" title="' + esc(tip) + '">' + txt + "</span>";
+    };
+    var fill = function (k, vars, v) { return esc(t(k, Object.assign({ p: "\u0000" }, vars))).replace("\u0000", "<b>" + esc(v) + "</b>"); };
+    var top = o.ranking[0] || {};
+    sum.innerHTML =
+      (lead.calls ? chip(fill("coLead", { h: fmtInt(lead.hits), n: fmtInt(lead.calls) }, pc(lead.rate)), t("coLeadTip"))
+                  : chip(esc(t("coLeadNone", { m: fmtInt(o.min_correct) })), t("coLeadNoneTip", { m: fmtInt(o.min_correct),
+                      c: fmtInt(top.correct), n: fmtInt(top.hours) }))) +
+      (vote.calls ? chip(fill("coVote", { h: fmtInt(vote.hits), n: fmtInt(vote.calls) }, pc(vote.rate)), t("coVoteTip")) : "") +
+      (vm.hours ? chip(fill("coOurs", { n: fmtInt(vm.hours) }, pc((vm.ours || {}).rate)), t("coOursTip"), true) : "") +
+      chip(esc(t("coQual", { q: fmtInt(o.qualified), a: fmtInt(o.answered) })), t("coQualTip"));
+
+    // Ours against the core's answers, each pair on the hours both called.
+    var row = function (label, x) {
+      return "<tr><td>" + esc(label) + "</td><td>" + fmtInt(x.calls) + "</td><td>" + fmtInt(x.hits) + "</td>" + rateCell(x) + "</tr>";
+    };
+    var rows = "";
+    if (vm.hours) rows += row(t("coRowOurs", { n: fmtInt(vm.hours) }), vm.ours || {}) + row(t("coRowVote"), vm.core || {});
+    if (vl.hours) rows += row(t("coRowOurs", { n: fmtInt(vl.hours) }), vl.ours || {}) + row(t("coRowLead"), vl.core || {});
+    cmp.innerHTML = rows ? '<div class="dr-title">' + esc(t("coCmpTitle")) + '</div><div class="hits-wrap"><table class="hits"><thead><tr><th></th><th>' +
+      esc(t("hCalls")) + "</th><th>" + esc(t("hHits")) + "</th><th>" + esc(t("hRate")) + "</th></tr></thead><tbody>" + rows + "</tbody></table></div>" : "";
+
+    // The core's ranking now, with each computor's answers for the hour under
+    // way (final from :09) and the next one (still open).
+    var od = D.oracle || {}, ah = od.next_hour != null && od.next_at ? [
+      { hour: od.next_hour, from: od.next_at - 3600 }, { hour: od.next_hour + 1, from: od.next_at }] : [];
+    var h = '<div class="dr-title">' + esc(t("coRankTitle")) + '</div><div class="hits-wrap"><table class="hits"><thead><tr><th>' +
+      esc(t("bdHId")) + "</th><th>" + esc(t("coHCorrect")) + "</th><th>" + esc(t("coHAcc")) + "</th><th>" +
+      ah.map(function (a) { return esc(hm(a.from)); }).join(" · ") + "</th></tr></thead><tbody>";
+    o.ranking.forEach(function (r, i) {
+      var id = r.identity || "", short = id.slice(0, 5) + "…" + id.slice(-4), by = {};
+      (r.ahead || []).forEach(function (x) { by[x.hour] = x; });
+      var icons = ah.map(function (a) {
+        var x = by[a.hour], when = hm(a.from) + "–" + hm(a.from + 3600);
+        if (!x || x.answer == null) return '<i class="bd-g none" title="' + esc(when) + '">–</i>';
+        var cls = x.answer === 1 ? "up" : x.answer === 0 ? "down" : "unsure";
+        return '<i class="bd-g ' + cls + (x.final ? " final" : "") + '" title="' + esc(t(x.final ? "coAhFinal" : "coAhOpen",
+          { h: when, c: word(x.answer) })) + '">' + GLYPH[x.answer] + "</i>";
+      }).join("");
+      h += "<tr><td>" + (i + 1) + ' <a class="co-id" href="https://explorer.qubic.org/network/address/' + esc(id) +
+        '" target="_blank" rel="noreferrer" title="' + esc(id) + '">' + esc(short) + "</a>" +
+        (r.ranked ? '<span class="co-rk" title="' + esc(t("coRankedTip", { m: fmtInt(o.min_correct) })) + '">' + esc(t("coRanked")) + "</span>" : "") +
+        "</td><td>" + fmtInt(r.correct) + "/" + fmtInt(r.hours) + "</td><td>" + pc(r.accuracy) + '</td><td><span class="co-ah">' + icons + "</span></td></tr>";
+    });
+    box.innerHTML = h + "</tbody></table></div>";
+    var ck = o.check || {};
+    note.textContent = t("coNote", { m: Math.round((o.deadline_s || 3060) / 60), mc: fmtInt(o.min_correct),
+      t: o.read_at ? dayHm(o.read_at) : "–", a: fmtInt(o.answered), q: fmtInt(o.queried), n: fmtInt(o.qualified),
+      ok: fmtInt(ck.matched), c: fmtInt(ck.checked) });
   }
 
   /* ── The last 24 hours ─────────────────────────────────────────────

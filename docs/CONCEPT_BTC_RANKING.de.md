@@ -437,3 +437,59 @@ das richtige Endlog: 676 von 676 bezahlt, 180,56 Mrd. QU.
   heraus. Die alte Rechnung bleibt daneben gespeichert.
 - **Feste Werte:** `antnode.PREDICTION_SWITCH_COMPUTORS` = 1 und `PREDICTION_MIN_CORRECT` = 50. Die
   Antwort auf Nachricht 82 enthält diese beiden Werte nicht, sie müssen dem Core von Hand folgen.
+
+## 12. Die offizielle Zählung neben unserer (v0.18.0, 2026-12-03)
+
+**Anlass:** Martis fragte am 3. Dez. auf Discord, ob die Seite für einen Tipp eine 55-%-Mehrheit
+braucht und ob unsere Tipps für die nächste Stunde gelten statt für die laufende mit Frist X:09.
+Antwort: keine Mehrheit, keine Schwelle (die „55" auf der Seite sind die Minuten Vorlauf), und ja,
+unsere Tipps gelten für die nächste Stunde. Der Core zählt mit einer anderen Frist. Beides ist
+richtig gemessen, es misst aber Verschiedenes. Deshalb stehen jetzt beide nebeneinander.
+
+| | Diese Seite | Core v1.315.0 |
+|---|---|---|
+| Für welche Stunde | die nächste | die laufende |
+| Fest ab | ~55 Min. vor Beginn der Stunde | H−1:09, 9 Min. nach Beginn der Bewegung |
+| Was schon bekannt ist | nichts von der Bewegung | der Preis zu ihrem Start (~65 % allein laut #1095) |
+| Einheit | ein Netz, nach Bilanz gewählt | jede qualifizierte Identität |
+
+**Lesen:** Nachricht 84 für jeden der 676 Computoren der Epoche, kurz nach jeder Frist (X:10:30)
+und spätestens alle 30 Minuten (`scripts/ingest.py`, Thread `prediction-reader`). Gemessen am
+3. Dez.: 676 von 676 antworten, 149 qualifiziert, 17–78 s pro Durchlauf mit 8 Verbindungen
+gleichzeitig. Die Identitäten der Lösungen sind Computoren: Die vier Identitäten des Boards waren
+alle in der Computor-Liste, und Nachricht 84 antwortete für alle (die offene Frage aus §10 ist damit
+geklärt). Abschalten mit `QDR_PREDICTION=0`.
+
+**Speichern:** `prediction_identities`, eine Zeile je qualifizierter Identität und Epoche, bei jedem
+Lesen überschrieben, dazu `prediction_reads` (Phase, gefragt, geantwortet). Die Antworten
+geschlossener Stunden ändern sich nicht mehr. Die neueste Antwort enthält also die endgültigen
+Antworten jeder Stunde, die vor dem Lesen geschlossen wurde. Eine Antwort, die vor der Frist einer
+Stunde gelesen wurde, zählt für diese Stunde nicht (`read` < `participants`).
+
+**Nachrechnen (`qdr/prediction.py`):** Aus den Antworten und den gespeicherten BTC-Stunden ergibt
+sich für jede geschlossene Stunde:
+
+- **Abstimmung:** ▲/▼/keine Antwort aller teilnehmenden Identitäten. Die Mehrheit ist unsere
+  Zusammenfassung; der Core selbst stimmt nicht ab. Gleichstand: kein Tipp.
+- **Offizielle Nr. 1:** die Identität, die beim Schließen der Stunde die Trefferquoten-Rangliste des
+  Cores anführte (ab 50 Treffern; höhere Quote, dann mehr gezählte Stunden). Ihre Zähler ergeben sich
+  aus ihren Antworten auf den Stunden davor. Der Core bricht weitere Gleichstände nach Shift, Fehlern
+  und Tick der besten Lösung; Nachricht 84 nennt nur die gerade antwortende Lösung, deshalb steht ihr
+  Tick dafür.
+- **Prüfung:** Die ersten `hours` gezählten Stunden jeder Identität müssen aus unseren Daten genau
+  ihre `correct` ergeben. Erster Lauf: **149 von 149** stimmen.
+
+Erster Stand (Epoche 242, 30 Stunden): Computor-Abstimmung 17 von 30 (56,7 %); auf denselben 17
+Stunden wie unsere Tipps beide 11 von 17. Eine Nr. 1 nach Trefferquote gibt es noch nicht, die beste
+Identität hat 22 von 30. Mit gut 50 % braucht es rund 100 Stunden bis 50 Treffer, also gegen Ende
+der Epoche.
+
+**API:** `/v1/btc` → `official` mit `ranking` (die Rangliste jetzt, aus den Zählern der Node, mit
+den Antworten für die laufende und die nächste Stunde), `hours` (jede geschlossene Stunde), `open`,
+`stats` (`leader`, `majority`, `vs_leader`, `vs_majority`: unsere Tipps und die des Cores auf
+denselben Stunden) und `check`.
+
+**Seite:** Unter jedem Slot der Tipp-Karte eine Zeile „Core: ▲ x · ▼ y von n Computoren" mit
+endgültig/offen bis. Dazu eine eigene Karte „Die offizielle Zählung (Core)" unter den besten
+Computoren: Chips, die Vergleichstabelle auf denselben Stunden und die Rangliste des Cores. Unsere
+Tipps und Quoten bleiben unverändert: nichts aus der offiziellen Zählung fließt in sie ein.
