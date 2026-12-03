@@ -98,7 +98,7 @@ body { background: var(--bg); }
 .hero-sub { color: var(--muted); margin: 0 0 8px; line-height: 1.5; font-size: 14px; }
 #how-card a { color: var(--accent); }
 /* Title left, the colony's calls right; stacked on tablets in portrait and phones. */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 16px; align-items: center; margin-bottom: 16px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 760px); gap: 16px; align-items: center; margin-bottom: 16px; }
 .hero .card { margin-bottom: 0; }
 .hero-left { min-width: 0; }
 @media (max-width: 980px) { .hero { grid-template-columns: 1fr; gap: 10px; } }
@@ -446,7 +446,8 @@ body { background: var(--bg); }
 .bd-empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
 /* The core's official count: a line under each call slot, a comparison table
    and the core's ranking with each computor's answers for the two hours. */
-.slot .txt.co-line { grid-column: 3; font-size: 12.5px; margin-top: -4px; cursor: help; }
+.slot .txt.co-line { grid-column: 3; font-size: 12.5px; margin-top: -8px; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .slot .txt.co-line { white-space: normal; margin-top: -4px; } }
 .slot .txt.co-line b { font-family: var(--mono); }
 .slot .txt.co-line .up { color: var(--hit); } .slot .txt.co-line .down { color: var(--miss); }
 #co-sum b { color: var(--text); font-family: var(--mono); }
@@ -868,8 +869,8 @@ body { background: var(--bg); }
       bdNote: "Looking back, single networks reach over 70 % — but a short record says little about the next hours: whoever was best over {w} hours often is not afterwards (regression to the mean). That is why the range matters more than the dot, and why the actual calls are shown beside it. This page rebuilds {n} lineages at a time and moves on through the identities over the epoch, so more computors gather here — but not all 676; the network's own count covers every computor and is shown below.",
       coTitle: "The official count (core)",
       coDesc: "Since v1.314.0 the network counts predictions itself, per computor. Its deadline is different from ours: a computor can still answer for an hour until 9 minutes after that hour has begun, when the price at its start is already on-chain. This page's own calls are fixed before the hour begins. Both are shown, so you can compare them.",
-      coLine: "core: ▲ {u} · ▼ {d} of {n} computors", coLineLead: "#1 {c}", coFinal: "final", coOpen: "open until {t}",
-      coLineTip: "The network's own answers for this hour: how the qualified computors answered (the core counts each one separately; the vote is only a summary) and, once a computor is ranked by accuracy, the answer of the core's #1. They are final {m} minutes before the hour ends — 9 minutes into the hour, after the price at its start is on-chain. This page's own call above was fixed before the hour began.",
+      coLine: "core ▲{u} ▼{d} of {n}", coLineLead: "#1 {c}", coFinal: "final", coOpen: "open until {t}",
+      coLineTip: "The network's own answers for this hour: how many of the qualified computors answered ▲ and ▼ (the core counts each one separately; the vote is only a summary) and, once a computor is ranked by accuracy, the answer of the core's #1. They are final {m} minutes before the hour ends — 9 minutes into the hour, after the price at its start is on-chain. This page's own call above was fixed before the hour began.",
       coLead: "Official #1: {p} ({h} of {n})", coLeadTip: "The answer of the computor leading the core's accuracy ranking when each hour closed — the identity the core would seat first.",
       coLeadNone: "Official #1: from {m} correct hours", coLeadNoneTip: "The core ranks by accuracy only once a computor has {m} correct hours; no one has yet (the best: {c} of {n}). Until then it ranks by training score, so there is no #1 by prediction yet.",
       coVote: "Computor vote: {p} ({h} of {n})", coVoteTip: "The simple majority of all qualified computors' official answers for each hour (more ▲ than ▼, however close), fixed at the core's deadline. The core does not vote; this is a summary of its answers.",
@@ -1017,8 +1018,8 @@ body { background: var(--bg); }
       bdNote: "Im Rückblick kommen einzelne Netze auf über 70 % — aber eine kurze Bilanz sagt wenig über die nächsten Stunden: wer über {w} Stunden der Beste war, ist es danach oft nicht mehr (Regression zur Mitte). Deshalb zählt die Spanne mehr als der Punkt, und deshalb stehen die tatsächlichen Tipps daneben. Diese Seite baut gleichzeitig {n} Linien nach und wechselt im Lauf der Epoche zwischen den Identitäten, so kommen hier mehr Computoren zusammen — aber nicht alle 676; die offizielle Zählung des Netzwerks umfasst jeden Computor und steht weiter unten.",
       coTitle: "Die offizielle Zählung (Core)",
       coDesc: "Seit v1.314.0 zählt das Netzwerk die Vorhersagen selbst, pro Computor. Seine Frist ist eine andere als unsere: Ein Computor kann für eine Stunde noch bis 9 Minuten nach ihrem Beginn antworten, wenn der Preis zu ihrem Start schon on-chain steht. Die Tipps dieser Seite stehen fest, bevor die Stunde beginnt. Beides steht hier, damit du es vergleichen kannst.",
-      coLine: "Core: ▲ {u} · ▼ {d} von {n} Computoren", coLineLead: "Nr. 1 {c}", coFinal: "endgültig", coOpen: "offen bis {t}",
-      coLineTip: "Die eigenen Antworten des Netzwerks für diese Stunde: wie die qualifizierten Computoren geantwortet haben (der Core zählt jeden einzeln; die Abstimmung ist nur eine Zusammenfassung) und, sobald ein Computor nach Trefferquote gerankt ist, die Antwort der Nr. 1 des Cores. Sie stehen {m} Minuten vor dem Ende der Stunde fest — 9 Minuten nach ihrem Beginn, wenn der Preis zu ihrem Start schon on-chain ist. Der Tipp dieser Seite oben stand fest, bevor die Stunde begann.",
+      coLine: "Core ▲{u} ▼{d} von {n}", coLineLead: "Nr. 1 {c}", coFinal: "endgültig", coOpen: "offen bis {t}",
+      coLineTip: "Die eigenen Antworten des Netzwerks für diese Stunde: wie viele der qualifizierten Computoren ▲ und ▼ geantwortet haben (der Core zählt jeden einzeln; die Abstimmung ist nur eine Zusammenfassung) und, sobald ein Computor nach Trefferquote gerankt ist, die Antwort der Nr. 1 des Cores. Sie stehen {m} Minuten vor dem Ende der Stunde fest — 9 Minuten nach ihrem Beginn, wenn der Preis zu ihrem Start schon on-chain ist. Der Tipp dieser Seite oben stand fest, bevor die Stunde begann.",
       coLead: "Offizielle Nr. 1: {p} ({h} von {n})", coLeadTip: "Die Antwort des Computors, der beim Schließen jeder Stunde die Trefferquoten-Rangliste des Cores anführte — die Identität, die der Core zuerst setzen würde.",
       coLeadNone: "Offizielle Nr. 1: ab {m} Treffern", coLeadNoneTip: "Der Core rankt erst nach Trefferquote, wenn ein Computor {m} getroffene Stunden hat; das hat noch keiner (der beste: {c} von {n}). Bis dahin rankt er nach dem Trainings-Score, eine Nr. 1 nach Vorhersage gibt es also noch nicht.",
       coVote: "Computor-Abstimmung: {p} ({h} von {n})", coVoteTip: "Die einfache Mehrheit der offiziellen Antworten aller qualifizierten Computoren für jede Stunde (mehr ▲ als ▼, egal wie knapp), festgelegt zur Frist des Cores. Der Core selbst stimmt nicht ab; das ist eine Zusammenfassung seiner Antworten.",
