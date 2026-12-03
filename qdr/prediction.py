@@ -45,6 +45,9 @@ SLOTS = 168                       # BPP9000_SHIFT_CAP: the hours an epoch answer
 MIN_CORRECT = antnode.PREDICTION_MIN_CORRECT
 DEFAULT_DEADLINE_S = 3060         # v1.315.0: 51 min before the hour ends
 TOP_SHOWN = 10
+# A consensus call needs this share of the votes on one side: the mark of the
+# Jetski ANN Explorer, which qubic.church shows (2026-12-03). Not a core rule.
+AGREEMENT = 0.55
 
 
 # -- reading -------------------------------------------------------------------
@@ -173,6 +176,11 @@ def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: in
     use = [r for r in part if int(r["read_at"]) >= dl] if final_only else part
     votes = [answer(r, hour) for r in use]
     ups, downs = votes.count(1), votes.count(0)
+    # "% agree": the share of the votes on the majority side (no answer is no
+    # vote). The consensus call needs AGREEMENT of them -- the 55 % mark the
+    # Jetski ANN Explorer and qubic.church use; below it, no call.
+    agree = round(max(ups, downs) / (ups + downs), 4) if ups + downs else None
+    side = 1 if ups > downs else 0 if downs > ups else None
     leader, best = None, None
     for r in use:
         n, ok = ctrs[r["pubkey"]].before(hour)
@@ -183,7 +191,9 @@ def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: in
             best, leader = k, {"identity": r["identity"], "answer": answer(r, hour), "hours": n, "correct": ok}
     return {"hour": hour, "participants": len(part), "read": len(use), "ups": ups, "downs": downs,
             "nones": len(votes) - ups - downs,
-            "majority": 1 if ups > downs else 0 if downs > ups else (2 if votes else None),
+            "majority": side if side is not None else (2 if votes else None),
+            "agree": agree,
+            "consensus": side if side is not None and agree >= AGREEMENT else (2 if votes else None),
             "leader": leader}
 
 
@@ -253,7 +263,8 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
         tgt = targets.get(h)
         up = None if tgt is None or tgt.get("filled") else int(tgt["up"])
         lead = t["leader"]["answer"] if t["leader"] else None
-        t.update(up=up, leader_hit=_judge(lead, up), majority_hit=_judge(t["majority"], up))
+        t.update(up=up, leader_hit=_judge(lead, up), majority_hit=_judge(t["majority"], up),
+                 consensus_hit=_judge(t["consensus"], up))
         hours_out.append(t)
         h += 1
     open_ = []
@@ -280,8 +291,12 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
         "leader": _rate([x["leader_hit"] for x in judged if x["leader"]],
                         sum(1 for x in judged if x["leader"] and x["leader"]["answer"] == 2)),
         "majority": _rate([x["majority_hit"] for x in judged], sum(1 for x in judged if x["majority"] == 2)),
+        # only hours with at least AGREEMENT on one side; `unsure` = no consensus
+        "consensus": _rate([x["consensus_hit"] for x in judged], sum(1 for x in judged if x["consensus"] == 2)),
+        "agreement": AGREEMENT,
         "vs_leader": versus("leader_hit"),
         "vs_majority": versus("majority_hit"),
+        "vs_consensus": versus("consensus_hit"),
     }
     return dict(out, ranking=ranking, ranked=sum(1 for r in rows if int(r["correct"]) >= MIN_CORRECT),
                 hours=hours_out, open=open_, stats=stats, check=check(rows, targets, counted))

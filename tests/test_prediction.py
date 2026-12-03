@@ -159,3 +159,29 @@ def test_next_read_is_just_after_a_deadline():
     nxt = prediction.next_read_at(t0, DL, after_s=90)
     assert nxt - t0 == 9 * 60 + 90
     assert prediction.next_read_at(t0 + 11 * 60, DL, after_s=90) - t0 == 1800 + 11 * 60   # capped at 30 min
+
+
+def test_consensus_needs_55_percent_on_one_side():
+    """The Jetski ANN Explorer's mark, shown on qubic.church: an hour gets a
+    consensus call only when at least 55 % of the votes agree; "no answer" is
+    no vote. The simple majority calls every hour that is not a tie."""
+    h = FIRST + 1
+    tg = targets({FIRST: 1})
+    counted = prediction._counted(tg)
+    late = antask.hour_at(h)
+
+    def run(n_up, n_down, n_none=0):
+        rows = ([row(f"u{i}", answers({h: 1}), read_at=late) for i in range(n_up)] +
+                [row(f"d{i}", answers({h: 0}), read_at=late) for i in range(n_down)] +
+                [row(f"n{i}", answers({}), read_at=late) for i in range(n_none)])
+        ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in rows}
+        return prediction.tally(rows, h, ctrs, DL, final_only=True)
+
+    t = run(77, 72)                        # 51.7 %: majority up, no consensus
+    assert t["majority"] == 1 and t["consensus"] == 2 and t["agree"] == round(77 / 149, 4)
+    t = run(11, 9, n_none=30)              # 55 % of the 20 votes: consensus
+    assert t["agree"] == 0.55 and t["consensus"] == 1
+    t = run(10, 10)                        # tie: no call either way
+    assert t["majority"] == 2 and t["consensus"] == 2
+    t = run(0, 0, n_none=3)                # nobody voted
+    assert t["agree"] is None and t["consensus"] == 2

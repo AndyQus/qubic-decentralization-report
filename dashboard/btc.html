@@ -872,8 +872,11 @@ body { background: var(--bg); }
       coLineTip: "The network's own answers for this hour: how the qualified computors answered (the core counts each one separately; the vote is only a summary) and, once a computor is ranked by accuracy, the answer of the core's #1. They are final {m} minutes before the hour ends — 9 minutes into the hour, after the price at its start is on-chain. This page's own call above was fixed before the hour began.",
       coLead: "Official #1: {p} ({h} of {n})", coLeadTip: "The answer of the computor leading the core's accuracy ranking when each hour closed — the identity the core would seat first.",
       coLeadNone: "Official #1: from {m} correct hours", coLeadNoneTip: "The core ranks by accuracy only once a computor has {m} correct hours; no one has yet (the best: {c} of {n}). Until then it ranks by training score, so there is no #1 by prediction yet.",
-      coVote: "Computor vote: {p} ({h} of {n})", coVoteTip: "The majority of all qualified computors' official answers for each hour, fixed at the core's deadline. The core does not vote; this is a summary of its answers.",
+      coVote: "Computor vote: {p} ({h} of {n})", coVoteTip: "The simple majority of all qualified computors' official answers for each hour (more ▲ than ▼, however close), fixed at the core's deadline. The core does not vote; this is a summary of its answers.",
       coOurs: "Our calls, same {n} hours: {p}", coOursTip: "This page's calls on exactly the hours the computor vote was judged — fixed before each hour began, about an hour earlier than the core's deadline.",
+      coAgree: "{p} % agree",
+      coCons: "Vote ≥ {a} %: {p} ({h} of {n} · {s} without consensus)", coConsTip: "Like the vote, but an hour counts only when at least {a} % of the votes are on one side; below that there is no consensus and no call. {a} % is the mark of the Jetski ANN Explorer, which qubic.church shows; it is not a core rule. Here it is applied to the official answers, fixed at the core's deadline.",
+      coRowCons: "Computor vote ≥ {a} % agreement",
       coQual: "{q} qualified · {a} answered", coQualTip: "Computors that have qualified for the prediction (a solution with at most 3504 errors), and how many of the epoch's 676 computors the node answered for at the last read.",
       coCmpTitle: "Ours and the core's, on the same hours",
       coRowOurs: "This page (before the hour) · {n} h", coRowVote: "Computor vote (core deadline)", coRowLead: "Official #1 (core deadline)",
@@ -1018,8 +1021,11 @@ body { background: var(--bg); }
       coLineTip: "Die eigenen Antworten des Netzwerks für diese Stunde: wie die qualifizierten Computoren geantwortet haben (der Core zählt jeden einzeln; die Abstimmung ist nur eine Zusammenfassung) und, sobald ein Computor nach Trefferquote gerankt ist, die Antwort der Nr. 1 des Cores. Sie stehen {m} Minuten vor dem Ende der Stunde fest — 9 Minuten nach ihrem Beginn, wenn der Preis zu ihrem Start schon on-chain ist. Der Tipp dieser Seite oben stand fest, bevor die Stunde begann.",
       coLead: "Offizielle Nr. 1: {p} ({h} von {n})", coLeadTip: "Die Antwort des Computors, der beim Schließen jeder Stunde die Trefferquoten-Rangliste des Cores anführte — die Identität, die der Core zuerst setzen würde.",
       coLeadNone: "Offizielle Nr. 1: ab {m} Treffern", coLeadNoneTip: "Der Core rankt erst nach Trefferquote, wenn ein Computor {m} getroffene Stunden hat; das hat noch keiner (der beste: {c} von {n}). Bis dahin rankt er nach dem Trainings-Score, eine Nr. 1 nach Vorhersage gibt es also noch nicht.",
-      coVote: "Computor-Abstimmung: {p} ({h} von {n})", coVoteTip: "Die Mehrheit der offiziellen Antworten aller qualifizierten Computoren für jede Stunde, festgelegt zur Frist des Cores. Der Core selbst stimmt nicht ab; das ist eine Zusammenfassung seiner Antworten.",
+      coVote: "Computor-Abstimmung: {p} ({h} von {n})", coVoteTip: "Die einfache Mehrheit der offiziellen Antworten aller qualifizierten Computoren für jede Stunde (mehr ▲ als ▼, egal wie knapp), festgelegt zur Frist des Cores. Der Core selbst stimmt nicht ab; das ist eine Zusammenfassung seiner Antworten.",
       coOurs: "Unsere Tipps, dieselben {n} Std.: {p}", coOursTip: "Die Tipps dieser Seite auf genau den Stunden, auf denen die Computor-Abstimmung ausgewertet wurde — jeweils festgelegt, bevor die Stunde begann, rund eine Stunde vor der Frist des Cores.",
+      coAgree: "{p} % einig",
+      coCons: "Abstimmung ≥ {a} %: {p} ({h} von {n} · {s} ohne Konsens)", coConsTip: "Wie die Abstimmung, aber eine Stunde zählt nur, wenn mindestens {a} % der Stimmen auf einer Seite liegen; darunter gibt es keinen Konsens und keinen Tipp. {a} % ist die Marke des Jetski ANN Explorers, die qubic.church zeigt; eine Regel des Cores ist es nicht. Hier wird sie auf die offiziellen Antworten angewandt, festgelegt zur Frist des Cores.",
+      coRowCons: "Computor-Abstimmung ≥ {a} % Einigkeit",
       coQual: "{q} qualifiziert · {a} geantwortet", coQualTip: "Computoren, die sich für die Vorhersage qualifiziert haben (eine Lösung mit höchstens 3504 Fehlern), und für wie viele der 676 Computoren der Epoche die Node beim letzten Lesen geantwortet hat.",
       coCmpTitle: "Unsere und die des Cores, auf denselben Stunden",
       coRowOurs: "Diese Seite (vor der Stunde) · {n} Std.", coRowVote: "Computor-Abstimmung (Frist des Cores)", coRowLead: "Offizielle Nr. 1 (Frist des Cores)",
@@ -1666,6 +1672,7 @@ body { background: var(--bg); }
     if (!x || !x.read) { el.hidden = true; return; }
     var closed = x.closes_at == null, a = { u: fmtInt(x.ups), d: fmtInt(x.downs), n: fmtInt(x.read) };
     var s = t("coLine", a).replace("▲", '<span class="up">▲</span>').replace("▼", '<span class="down">▼</span>');
+    if (x.agree != null) s += " · " + esc(t("coAgree", { p: Math.round(x.agree * 100) }));
     if (x.leader) s += " · " + esc(t("coLineLead", { c: GLYPH[x.leader.answer] }));
     s += " · " + esc(closed ? t("coFinal") : t("coOpen", { t: hm(x.closes_at) }));
     el.innerHTML = s;
@@ -1682,6 +1689,7 @@ body { background: var(--bg); }
       return;
     }
     var st = o.stats || {}, lead = st.leader || {}, vote = st.majority || {}, vm = st.vs_majority || {}, vl = st.vs_leader || {};
+    var cons = st.consensus || {}, vc = st.vs_consensus || {}, ag = Math.round((st.agreement || 0.55) * 100);
     var chip = function (txt, tip, key) {
       return '<span class="ov-chip' + (key ? " key" : "") + '" title="' + esc(tip) + '">' + txt + "</span>";
     };
@@ -1692,6 +1700,8 @@ body { background: var(--bg); }
                   : chip(esc(t("coLeadNone", { m: fmtInt(o.min_correct) })), t("coLeadNoneTip", { m: fmtInt(o.min_correct),
                       c: fmtInt(top.correct), n: fmtInt(top.hours) }))) +
       (vote.calls ? chip(fill("coVote", { h: fmtInt(vote.hits), n: fmtInt(vote.calls) }, pc(vote.rate)), t("coVoteTip")) : "") +
+      (cons.calls || cons.unsure ? chip(fill("coCons", { a: ag, h: fmtInt(cons.hits), n: fmtInt(cons.calls), s: fmtInt(cons.unsure) }, pc(cons.rate)),
+        t("coConsTip", { a: ag })) : "") +
       (vm.hours ? chip(fill("coOurs", { n: fmtInt(vm.hours) }, pc((vm.ours || {}).rate)), t("coOursTip"), true) : "") +
       chip(esc(t("coQual", { q: fmtInt(o.qualified), a: fmtInt(o.answered) })), t("coQualTip"));
 
@@ -1701,6 +1711,7 @@ body { background: var(--bg); }
     };
     var rows = "";
     if (vm.hours) rows += row(t("coRowOurs", { n: fmtInt(vm.hours) }), vm.ours || {}) + row(t("coRowVote"), vm.core || {});
+    if (vc.hours) rows += row(t("coRowOurs", { n: fmtInt(vc.hours) }), vc.ours || {}) + row(t("coRowCons", { a: ag }), vc.core || {});
     if (vl.hours) rows += row(t("coRowOurs", { n: fmtInt(vl.hours) }), vl.ours || {}) + row(t("coRowLead"), vl.core || {});
     cmp.innerHTML = rows ? '<div class="dr-title">' + esc(t("coCmpTitle")) + '</div><div class="hits-wrap"><table class="hits"><thead><tr><th></th><th>' +
       esc(t("hCalls")) + "</th><th>" + esc(t("hHits")) + "</th><th>" + esc(t("hRate")) + "</th></tr></thead><tbody>" + rows + "</tbody></table></div>" : "";

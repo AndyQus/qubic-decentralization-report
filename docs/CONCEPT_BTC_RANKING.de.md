@@ -493,3 +493,14 @@ denselben Stunden) und `check`.
 endgültig/offen bis. Dazu eine eigene Karte „Die offizielle Zählung (Core)" unter den besten
 Computoren: Chips, die Vergleichstabelle auf denselben Stunden und die Rangliste des Cores. Unsere
 Tipps und Quoten bleiben unverändert: nichts aus der offiziellen Zählung fließt in sie ein.
+
+**Nachtrag v0.18.1 (2026-12-03): die 55-%-Marke.** Martis' „55 %" stammt von qubic.church
+(BPP9000 Terminal): Deren Vergleichswert „Training votes" nimmt die Stimmen des Jetski ANN
+Explorers (gezählt etwa um :50, mitten in der Stunde) und wertet eine Stunde nur, wenn mindestens
+55 % der Stimmen auf einer Seite liegen; darunter „No consensus", kein Tipp. Es ist keine Regel des
+Cores. qubic.church' eigener Tipp („Maria") ist die Mehrheit der offiziellen Antworten um :09, seit
+3. Dez. 08:00 die Antwort der Nr. 1 des Cores. Die Seite zeigt jetzt neben der einfachen Mehrheit
+`agree` (Anteil der Stimmen auf der Mehrheitsseite; keine Antwort ist keine Stimme) und
+`consensus` (nur ab `prediction.AGREEMENT` = 55 %), angewandt auf die offiziellen Antworten zur
+Frist des Cores; `stats.consensus` zählt die Stunden ohne Konsens als `unsure`. Erster Stand:
+9 von 30 Stunden erreichen die Marke, 5 davon richtig.

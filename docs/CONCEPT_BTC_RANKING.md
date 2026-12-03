@@ -479,3 +479,13 @@ answers for the running and the next hour), `hours` (every closed hour), `open`,
 until. Plus a card of its own, "The official count (core)", below the best computors: chips, the
 comparison table on the same hours and the core's ranking. Our calls and rates stay unchanged:
 nothing from the official count flows into them.
+
+**Addendum v0.18.1 (2026-12-03): the 55 % mark.** Martis' "55 %" comes from qubic.church (BPP9000
+Terminal): its comparison figure "Training votes" takes the votes of the Jetski ANN Explorer
+(counted at about :50, mid-hour) and scores an hour only when at least 55 % of the votes are on one
+side; below that "No consensus", no call. It is not a core rule. qubic.church's own call ("Maria")
+is the majority of the official answers at :09, since 3 Dec 08:00 the answer of the core's #1. The
+page now shows, beside the simple majority, `agree` (the share of the votes on the majority side;
+no answer is no vote) and `consensus` (only from `prediction.AGREEMENT` = 55 %), applied to the
+official answers at the core's deadline; `stats.consensus` counts the hours without consensus as
+`unsure`. First state: 9 of 30 hours reach the mark, 5 of them right.
