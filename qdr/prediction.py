@@ -28,9 +28,11 @@ call comes from "most accurate model (based on last 24 hours)" instead of an
 ensemble, candidates included. The core does not compute it (not in v1.316.0),
 so this is our reading of it, rebuilt here: for each hour, the identity --
 computor or candidate -- with the most correct hours among the last 24 counted
-hours known when the hour closed (it must have been counted for all 24); ties by
-its accuracy over the whole phase, then more counted hours, then its solution's
-tick. Its answer for the hour is the 24-hour leader's call.
+hours known when the hour closed. CFB's answers of 2026-12-08: a skipped hour
+(no answer, or not taking part yet) is a wrong answer, and a tie is broken by
+looking further back, 25 hours, then 26, 27 ...; still tied over the whole
+phase, the lower solution tick decides (ours). Its answer for the hour is the
+24-hour leader's call.
 
 Reading: message 84 for each of the epoch's 676 computors, and for the candidates:
 every other identity that published an ant-colony solution this epoch (from the
@@ -222,26 +224,30 @@ def leader24(use: list[dict], hour: int, ctrs: dict[str, "Counters"], counted: l
              deadline_s: int, window_h: int = LEADER_WINDOW_H) -> Optional[dict]:
     """The 24-hour leader for `hour` (module doc): among `use` -- computors and
     candidates -- the identity with the most correct hours over the last
-    `window_h` counted hours known when the hour closed, counted for all of
-    them. None until the phase has that many counted hours."""
+    `window_h` counted hours known when the hour closed. A skipped hour -- no
+    answer, or not yet taking part -- is a wrong answer (CFB, 2026-12-08).
+    A tie is broken by looking further back, 25 hours, then 26, 27 ... (CFB);
+    still tied over the whole phase: the lower solution tick decides (ours).
+    None until the phase has `window_h` counted hours."""
     kb = known_before(hour, deadline_s)
     i = bisect_left(counted, kb)
-    if i < window_h:
+    if i < window_h or not use:
         return None
-    lo = counted[i - window_h]
-    best, out = None, None
-    for r in use:
-        c = ctrs[r["pubkey"]]
-        n1, ok1 = c.before(kb)
-        n0, ok0 = c.before(lo)
-        if n1 - n0 < window_h:
-            continue
-        k = (-(ok1 - ok0), -Fraction(ok1, n1), -n1, int(r.get("sol_tick") or 1 << 62))
-        if best is None or k < best:
-            best = k
-            out = {"identity": r["identity"], "answer": answer(r, hour), "correct": ok1 - ok0,
-                   "hours": window_h, "computor": is_computor(r)}
-    return out
+    tied = list(use)
+    w = window_h
+    while True:
+        lo = counted[i - w]
+        score = {r["pubkey"]: ctrs[r["pubkey"]].before(kb)[1] - ctrs[r["pubkey"]].before(lo)[1] for r in tied}
+        top = max(score.values())
+        tied = [r for r in tied if score[r["pubkey"]] == top]
+        if w == window_h:
+            correct = top
+        if len(tied) == 1 or w >= i:
+            break
+        w += 1
+    win = min(tied, key=lambda r: int(r.get("sol_tick") or 1 << 62))
+    return {"identity": win["identity"], "answer": answer(win, hour), "correct": correct,
+            "hours": window_h, "decided_over": w, "computor": is_computor(win)}
 
 
 def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: int, final_only: bool,

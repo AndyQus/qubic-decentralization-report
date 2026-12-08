@@ -639,10 +639,10 @@ only; the payout stays the same.
   `QDR_PREDICTION_CANDIDATES` (2000). Stored with `computor` = 0. The computor vote and the official
   #1 stay with the computors, like the core's ranking.
 - **24-hour leader (our reading of point 2):** for each hour H the identity, computor or candidate,
-  with the most correct hours over the last 24 counted hours known when H closed. It must have been
-  counted for all 24, and no answer counts as wrong, as in the core. Ties go to the accuracy over the
-  whole phase, then more counted hours, then the solution's tick. Its answer for H is the 24-hour
-  leader's call. The page shows it beside the vote and the #1, with its own rate and compared with our
+  with the most correct hours over the last 24 counted hours known when H closed. A skipped hour
+  counts as wrong, also one in which the identity did not take part yet. A tie is broken by looking
+  further back: 25 hours, then 26, 27 … Only if it stays equal over the whole phase does the lower
+  solution tick decide (our choice). Its answer for H is the 24-hour leader's call. The page shows it beside the vote and the #1, with its own rate and compared with our
   calls on the same hours.
 - **Texts:** the page and the docs no longer state the deadline as a fixed "9 minutes into the hour".
 
@@ -653,3 +653,14 @@ for 48 hours, then still with the H−1:09 deadline and on only 63 hours. That i
 
 **Schedule for the switch:** on 9 Dec from about 10:00 German time, check that the released v1.316.0
 matches this state, then release before 13:00 (start of epoch 243).
+
+**Addendum 2026-12-08 (21:27): CFB's answers.** We asked on Discord where the prediction of point 2
+is computed or published, whether it is the model with the most correct hours of the last 24 hours
+and whether it must have answered all 24, and who wins a tie. CFB:
+
+> 1. Dunno, ask core devs
+> 2. Skipped prediction should be treated as wrong answer
+> 3. You check 25 hours then, 26, 27, 28...
+
+Built as described above: skipped means wrong, instead of leaving the identity out; a tie goes to a
+longer window. Question 1 stays open; the answer has to come from the core developers.

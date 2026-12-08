@@ -660,9 +660,10 @@ Schattenmodus läuft; die Auszahlung bleibt gleich.
   Computor-Abstimmung und die offizielle Nr. 1 bleiben bei den Computoren, wie die Rangliste des Cores.
 - **24-Stunden-Bester (unsere Umsetzung von Punkt 2):** Für jede Stunde H die Identität, Computor oder
   Kandidat, mit den meisten Treffern auf den letzten 24 gezählten Stunden, die beim Schließen von H
-  bekannt waren. Sie muss für alle 24 gezählt worden sein, und keine Antwort zählt als falsch, wie im
-  Core. Bei Gleichstand entscheidet die Trefferquote über die ganze Phase, dann mehr gezählte Stunden,
-  dann der Tick der Lösung. Ihre Antwort für H ist der Tipp des 24-Stunden-Besten. Er steht auf der Seite
+  bekannt waren. Eine ausgelassene Stunde zählt als falsch, auch eine, in der die Identität noch nicht
+  teilnahm. Bei Gleichstand wird weiter zurückgeschaut: 25 Stunden, dann 26, 27 … Erst wenn es über
+  die ganze Phase gleich bleibt, entscheidet der kleinere Tick der Lösung (unsere Wahl). Ihre Antwort
+  für H ist der Tipp des 24-Stunden-Besten. Er steht auf der Seite
   neben Abstimmung und Nr. 1, mit eigener Quote und im Vergleich mit unseren Tipps auf denselben Stunden.
 - **Texte:** Seite und Docs nennen die Frist nicht mehr fest als „9 Minuten nach Beginn“.
 
@@ -674,3 +675,14 @@ Das ist eine Tendenz, kein Beweis.
 
 **Zeitplan für den Wechsel:** Am 9. Dez. ab etwa 10:00 Uhr deutscher Zeit prüfen, ob die veröffentlichte
 v1.316.0 diesem Stand entspricht, dann vor 13:00 Uhr (Beginn von Epoche 243) ausliefern.
+
+**Nachtrag 2026-12-08 (21:27): CFBs Antworten.** Wir fragten auf Discord, wo die Vorhersage nach Punkt 2
+berechnet oder veröffentlicht wird, ob es das Modell mit den meisten Treffern der letzten 24 Stunden
+ist und ob es alle 24 beantwortet haben muss, und wer bei Gleichstand gewinnt. CFB:
+
+> 1. Dunno, ask core devs
+> 2. Skipped prediction should be treated as wrong answer
+> 3. You check 25 hours then, 26, 27, 28...
+
+Umgesetzt wie oben beschrieben: Ausgelassen heißt falsch, statt die Identität auszuschließen;
+Gleichstand über ein längeres Fenster. Offen bleibt Frage 1; die Antwort kommt von den Core-Entwicklern.

@@ -236,34 +236,56 @@ def test_leader24_takes_the_best_of_the_last_24_known_hours_candidates_included(
     # cand: a candidate, 22/24 in the window, bad before it -> best over 24 h
     cand = dict(row("d" * 64, answers({**{x: 0 for x in hours[:16]}, **{x: 1 for x in window[2:]}, h: 0}),
                     read_at=late), computor=0)
-    # late: 24/24, but qualified inside the window -> not counted for all 24
-    newb = row("e" * 64, answers({**{x: 1 for x in hours}, h: 1}), first=window[1], read_at=late)
+    # newb: always right, but took part only from window[3]: the 3 skipped hours
+    # count as wrong (CFB 2026-12-08) -> 21/24
+    newb = row("e" * 64, answers({**{x: 1 for x in hours}, h: 1}), first=window[3], read_at=late)
     rows = [comp, cand, newb]
     ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in rows}
     t = prediction.tally(rows, h, ctrs, DL316, final_only=True, counted=counted)
     L = t["leader24"]
     assert L["identity"].startswith("D") and L["computor"] is False
-    assert (L["correct"], L["hours"], L["answer"]) == (22, 24, 0)
+    assert (L["correct"], L["hours"], L["decided_over"], L["answer"]) == (22, 24, 24, 0)
     # the vote and the official #1 stay the computors'
     assert t["participants"] == 2 and t["candidates"] == 1 and t["ups"] == 2 and t["downs"] == 0
+    # without the candidate, the newcomer's 21 beats nobody: comp has 20
+    t = prediction.tally([comp, newb], h, ctrs, DL316, final_only=True, counted=counted)
+    assert t["leader24"]["identity"].startswith("E") and t["leader24"]["correct"] == 21
 
 
-def test_leader24_needs_24_counted_hours_and_breaks_ties_by_the_whole_phase():
+def test_leader24_breaks_a_tie_by_looking_further_back():
+    """CFB 2026-12-08: "You check 25 hours then, 26, 27, 28..." """
     hours = list(range(FIRST, FIRST + 30))
     h = FIRST + 31
     tg = targets({x: 1 for x in hours + [FIRST + 30]})
     counted = prediction._counted(tg)
     late = antask.hour_at(h)
-    win = hours[-24:]
-    # both 23/24 in the window; x is better before it (whole-phase accuracy)
+    win = hours[-24:]                                    # FIRST+6 .. FIRST+29
+    # both 23/24 in the window; x is right on the hour before it, y is not
     x = row("x", answers({**{k: 1 for k in hours}, win[0]: 0, h: 1}), read_at=late)
-    y = row("y", answers({**{k: 1 for k in win}, **{k: 0 for k in hours[:6]}, win[5]: 0, h: 0}), read_at=late)
-    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in (x, y)}
-    t = prediction.tally([x, y], h, ctrs, DL316, final_only=True, counted=counted)
-    assert t["leader24"]["identity"].startswith("X") and t["leader24"]["correct"] == 23
+    y = row("y", answers({**{k: 1 for k in hours}, hours[5]: 0, win[5]: 0, h: 0}), read_at=late)
+    # z: also 23/24 and right before the window, but wrong 27 hours back -> out at 27
+    z = row("z", answers({**{k: 1 for k in hours}, win[9]: 0, hours[3]: 0, h: 0}), read_at=late)
+    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in (x, y, z)}
+    t = prediction.tally([x, y, z], h, ctrs, DL316, final_only=True, counted=counted)
+    L = t["leader24"]
+    assert L["identity"].startswith("X") and L["correct"] == 23 and L["decided_over"] == 27
     # too early in the phase: fewer than 24 counted hours known
     t = prediction.tally([x, y], FIRST + 20, ctrs, DL316, final_only=True, counted=counted)
     assert t["leader24"] is None
+
+
+def test_leader24_counts_a_skipped_answer_as_wrong():
+    hours = list(range(FIRST, FIRST + 26))
+    h = FIRST + 27
+    tg = targets({x: 1 for x in hours + [FIRST + 26]})
+    counted = prediction._counted(tg)
+    late = antask.hour_at(h)
+    win = hours[-24:]
+    a = row("a", answers({**{k: 1 for k in hours}, win[0]: 2, win[1]: 2, h: 1}), read_at=late)   # 22: two "?"
+    b = row("b", answers({**{k: 1 for k in hours}, win[0]: 0, h: 0}), read_at=late)               # 23
+    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in (a, b)}
+    t = prediction.tally([a, b], h, ctrs, DL316, final_only=True, counted=counted)
+    assert t["leader24"]["identity"].startswith("B") and t["leader24"]["correct"] == 23
 
 
 def test_store_keeps_candidates_apart_and_lists_solution_identities(tmp_path):
