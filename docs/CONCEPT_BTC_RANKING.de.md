@@ -171,6 +171,10 @@ etwa eine halbe Stunde Rechenzeit eines Kerns pro Stunde.
 - **Core-Ranking:** Sobald der Core die Vorhersagegüte selbst veröffentlicht (CFB, Antwort 3),
   dessen Daten übernehmen und unser Ranking als Gegenprobe zeigen. Das kommt mit v1.314.0, siehe
   Abschnitt 9.
+- **Fenster und Ensemble nachgerechnet (2026-12-05):** 24 h schlechter als 48 h, Ensemble ohne
+  belastbaren Vorteil; offen ist, ob die offiziellen Antworten Kandidaten werden. Siehe Abschnitt 13.
+- **Epoche 243 (v1.316.0):** Frist vor der Stunde, Kandidaten, 24-Stunden-Bester als unsere Umsetzung
+  von CFBs Ankündigung; wie Qubic es genau macht, ist offen. Siehe Abschnitt 14.
 - **Rückmeldung an CFB:** Nach der ersten vollen Epoche die Zahlen „nach Bilanz gegen nach
   Score“ schicken.
 
@@ -504,3 +508,169 @@ Cores. qubic.church' eigener Tipp („Maria") ist die Mehrheit der offiziellen A
 `consensus` (nur ab `prediction.AGREEMENT` = 55 %), angewandt auf die offiziellen Antworten zur
 Frist des Cores; `stats.consensus` zählt die Stunden ohne Konsens als `unsure`. Erster Stand:
 9 von 30 Stunden erreichen die Marke, 5 davon richtig.
+
+---
+
+## 13. Discord-Fragen zu Fenster, Ensemble und der offiziellen Nr. 1 (2026-12-05)
+
+**Anlass:** Am 5. Dez. kamen auf Discord mehrere Fragen zur BTC-Seite. Dieser Abschnitt hält fest,
+was gefragt wurde, was wir nachgerechnet haben, was wir geantwortet haben und wo wir uns
+korrigieren mussten. Geändert wurde am Code nichts.
+
+### Die Fragen (Discord, 15:27–15:38)
+
+- **neener neener:** Eine bestimmte ID sieht gut aus. Nur unsere Seite könnte sie nach vorn bringen,
+  aber sie wählt nach den 48-Stunden-Besten, und diese ID wurde nie berücksichtigt und hat nie einen
+  Tipp gemacht. Vorschlag: „switch to 24 hours or whatever the stats show“. Dazu: „traders can do
+  ensemble to stay out, if conservative“.
+- **odbashWizard:** bat uns, das zu prüfen.
+- **QubicMaxi:** Welche Trefferquote? (neener: „61.7% for the epoch without staying out“.) Sagt sie
+  jede Stunde voraus? Wie viele Vorhersagen in dieser Epoche?
+
+Gemeint war die offizielle Nr. 1 des Cores, **PZCSNDXJJLZAMETMUXOQATPCCOFAKXCWLQWFHSDBLHDFMFLMXDCMABCHFFKB**
+(56 von 77 Stunden, 72,7 %). Die 61,7 % passen auf mehrere IDs mit 47 von 76; eine bestimmte ließ
+sich nicht zuordnen.
+
+### Nachgerechnet
+
+**Daten:** Nachricht 84 für alle 676 Computoren der Epoche 242, davon 155 qualifiziert, Stunden
+40658–40734 (77 Stunden, BTC 28-mal rauf, 49-mal runter). Unsere Rechnung ergab für alle 155 genau
+die `correct`-Zähler des Cores.
+
+**Fenster:** Stunde für Stunde nachgespielt: „Folge der Identität mit der besten Bilanz der letzten
+X Stunden“. Für Stunde H zählen nur Stunden bis H−2 (die beim Wählen bekannt waren), Rang nach
+Wilson-Untergrenze, mindestens 12 bewertete Stunden (bei 12 h: 6). Bewertet auf 63 Stunden:
+
+| Fenster | 12 h | 24 h | 36 h | 48 h | 72 h | ganze Phase |
+|---|---|---|---|---|---|---|
+| Treffer | 32/63 (50,8 %) | 35/63 (55,6 %) | 40/63 (63,5 %) | 40/63 (63,5 %) | 40/63 (63,5 %) | 40/63 (63,5 %) |
+
+Kürzere Fenster sind schlechter. **Wir bleiben bei 48 h.**
+
+**Ensemble:** 21 Varianten (die besten 5, 9, 15 oder alle; Tipp nur ab 50–80 % Einigkeit, sonst
+aussetzen; Fenster 24 h, 48 h, ganze Phase). Ergebnis 47–59 % auf den abgegebenen Stunden; eine
+Variante 69 %, aber nur auf 26 Stunden. Bei 21 Versuchen ist das kein belastbares Ergebnis. **Kein
+Ensemble.**
+
+**Grenzen dieser Rechnung:** Sie läuft auf den offiziellen Antworten, nicht auf unseren eigenen
+Netzen. Deren Ausgaben liegen nur in der Datenbank des Servers. Und 63–77 Stunden zeigen eine
+Tendenz, keinen Beweis. Vor einer Änderung von `QDR_COLONY_WINDOW_H` neu rechnen, immer mit „immer
+runter / immer rauf“ auf denselben Stunden daneben.
+
+### Unsere erste Antwort und was daran falsch war
+
+Wir haben die Zahlen gepostet (Fenster, Ensemble, unsere 38 von 64 Tipps = 59,4 %, der Spitzenreiter
+hat alle 77 Stunden beantwortet). Über PZCS schrieben wir: Sie sagte in 60 von 77 Stunden „runter“,
+„immer runter“ allein schafft 63,6 %, ihre Quote sei also „teils Glück, teils Abwärtswette“, und sie
+profitiere wie alle offiziellen Antworten von der Frist 9 Minuten nach Beginn der Bewegung.
+
+**QubicChurch widersprach (19:26–19:34):** Die ID nutzt die 9 Minuten nicht. Ihre Antworten seien seit
+2. Dez. fast unverändert („164 of 166 never changed“), sie habe die Woche im Voraus geschrieben. Und
+ihre Up-Tipps seien 12 von 17 richtig, in einer Woche mit nur 28 Up-Stunden von 77; „immer runter“
+könne das nicht. Wahrscheinlichkeit „<1%“. Dazu der Link https://qubic.church/bpp9000/research.
+
+**Geprüft:**
+
+- Up-Tipps 12 von 17 richtig, Down-Tipps 44 von 60. Stimmt.
+- Zwei Lesungen im Abstand von etwa einer Stunde: Nur 6 von 168 Antworten änderten sich, alle für
+  Stunden 2–3 Tage in der Zukunft (40783 und später). Die Lösung wechselte dabei (Tick 92919238 →
+  92919971), die nahen Antworten blieben gleich. Das stützt QubicChurch. „164 von 166 seit 2. Dez.“
+  können wir nicht prüfen, so alte Stände haben wir nicht.
+- 56 von 77 gegen reine Münzwürfe: Selbst die Beste von 155 IDs käme nur in etwa 0,6 % der Fälle so
+  weit. Sein „<1 %“ stimmt.
+- Berücksichtigt man, dass sie meist auf „runter“ setzt (17 rauf, 60 runter), ist ihr Timing einzeln
+  betrachtet selten (p ≈ 0,0014). Weil sie aber als Beste von 155 ausgewählt wurde, liegt es grob bei
+  1 zu 5. Vielversprechend, nicht bewiesen.
+- Die Seite qubic.church/bpp9000/research lädt ihre Daten erst im Browser; ohne JavaScript steht dort
+  nur die Methode („Compare with luck“, „Write it down, then wait … only the hours after it count“).
+
+**Korrektur gepostet:** QubicChurch hat recht. Die ID trifft auch bei „rauf“, sie ist also nicht
+„immer runter“, und soweit wir sehen, nutzt sie die zusätzlichen Minuten nicht. Ob Können oder
+Glückssträhne, zeigen die nächsten Tage.
+
+### Warum diese ID bei uns nie einen Tipp gemacht hat
+
+neener fragte (19:30), warum die ID nie Kandidat für unsere Tipps wurde, bei gleicher Tipp-Zeit (55
+Minuten vor der Stunde). Unsere erste Antwort, die Seite wähle „by score, not by hit rate“, war
+**falsch formuliert**; neener hatte es aus dem Gespräch mit CFB (Abschnitt 1) richtig verstanden.
+
+Richtig ist, und so gepostet (20:21):
+
+1. Wir können nur wenige Netze nachbauen (`QDR_COLONY_LINES` = 4 Linien). Welche, entscheidet der
+   Score: `store.best_ant_solutions_per_identity`, sortiert nach dem niedrigsten Fehler.
+2. Unter den nachgebauten Netzen macht dasjenige den Tipp, das in den letzten 48 Stunden am besten
+   getroffen hat (Abschnitt 3).
+
+PZCS war nie unter den nachgebauten Linien, ihre Trefferquote wurde deshalb nie mit unseren
+verglichen.
+
+**Offen (Entscheidung steht aus):** die offiziellen Antworten als zusätzliche Kandidaten aufnehmen.
+Dafür müssten sie vor unserer Tipp-Zeit gelesen und nur auf eigenen, vor der Stunde gespeicherten
+Ständen bewertet werden. Rückwirkend geht das nicht; die Bewertung beginnt mit der Auslieferung.
+Bis dahin gilt Abschnitt 12: nichts aus der offiziellen Zählung fließt in unsere Tipps.
+
+### Der Test danach
+
+Die Antworten von PZCS für die Stunden **40736–40823** (88 Stunden: 22 rauf, 66 runter) haben wir am
+5. Dez. gegen 18:35 UTC gelesen und gespeichert, bevor die erste dieser Stunden begann. Die letzte
+dieser Stunden ist die letzte Tipp-Stunde der Epoche 242; ausgewertet wird am **9. Dez. ab etwa
+13:05 Uhr deutscher Zeit**, Ergebnis auf Discord, mit „immer runter“ auf denselben Stunden daneben.
+Das ist der Test, den auch qubic.church beschreibt: aufschreiben, dann warten.
+
+---
+
+## 14. Core v1.316.0, Epoche 243: Frist vor der Stunde, Kandidaten, 24-Stunden-Bester (v0.19.0, 2026-12-08)
+
+**Anlass:** Come-from-Beyond schrieb am 6. Dez. 2026 auf Discord (20:19) und markierte QubicChurch,
+AndyQus und Pomm3sgab3l:
+
+> Next epoch we are improving our approach:
+> 1. Predictions will be accepted only not later than 60 min before the predicted result (51 min now).
+> 2. Instead of ensemble we will be taking most accurate model (based on last 24 hours).
+> 3. Candidates will be used too, now they are ignored.
+
+**Was im Core steht (geprüft im Code, `develop` am 8. Dez., Version v1.316.0, Epoche 243 ab Tick
+93210000, Beginn 9. Dez. 12:00 UTC):**
+
+| | Epoche 242 (v1.315.0) | Epoche 243 (v1.316.0) | Quelle |
+|---|---|---|---|
+| Frist für Stunde H | 3060 s vor dem Ende von H (H−1:09) | 3600 s, streng davor: spätestens H−1:00 minus 1 ms | PR #1101 |
+| Schwelle zum Antworten/Qualifizieren | höchstens 3504 Fehler | 8760, der ganze Rahmen: jede angenommene Lösung | PR #1101 |
+| Wer sich qualifiziert | Computoren und Kandidaten | unverändert; der Core rankt beide Gruppen getrennt | Doc 2.4a |
+| Neuer Befehl 22 (Score-Rangliste mit Vorhersage) | – | nur für Node-Betreiber (signiert) | PR #1094 |
+| Nachrichten 82–85 | – | Aufbau unverändert | |
+
+Punkt 1 von CFB steht damit im Core. Die ganze Bewegung von H−1:00 bis H:00 liegt nach der Frist, die
+offiziellen Antworten sind also echte Vorhersagen. Punkt 3 passt zur neuen Schwelle: Jede angenommene
+Lösung qualifiziert, auch die von Kandidaten. **Punkt 2 steht nicht im Core**, weder in v1.316.0 noch
+in einem offenen Branch. Das „genaueste Modell der letzten 24 Stunden“ berechnet der Core nicht selbst.
+
+Ebenfalls in v1.316.0, für uns ohne Folgen: eine neue Einnahmen-Berechnung (PR #1102), die nur im
+Schattenmodus läuft; die Auszahlung bleibt gleich.
+
+**Was die Seite umstellt (v0.19.0):**
+
+- **Frist:** Unser Code nimmt die Frist aus der Antwort der Node (Nachricht 83), nicht aus einer festen
+  Zahl. Neu ist: Bei einer Frist vor dem Speichern von H−1 (~H−1:05) zählt die Rangliste beim Schließen
+  von H nur die Stunden bis H−2 (`prediction.known_before`). Der Leser folgt der Frist der Node und liest
+  kurz nach X:00 statt nach X:09.
+- **Kandidaten:** Neben den 676 Computoren liest der Worker Nachricht 84 auch für jede andere Identität,
+  die in der Epoche eine Lösung veröffentlicht hat (aus den ANT_SOLU-Logs), die mit dem besten Score
+  zuerst, höchstens `QDR_PREDICTION_CANDIDATES` (2000). Gespeichert mit `computor` = 0. Die
+  Computor-Abstimmung und die offizielle Nr. 1 bleiben bei den Computoren, wie die Rangliste des Cores.
+- **24-Stunden-Bester (unsere Umsetzung von Punkt 2):** Für jede Stunde H die Identität, Computor oder
+  Kandidat, mit den meisten Treffern auf den letzten 24 gezählten Stunden, die beim Schließen von H
+  bekannt waren. Sie muss für alle 24 gezählt worden sein, und keine Antwort zählt als falsch, wie im
+  Core. Bei Gleichstand entscheidet die Trefferquote über die ganze Phase, dann mehr gezählte Stunden,
+  dann der Tick der Lösung. Ihre Antwort für H ist der Tipp des 24-Stunden-Besten. Er steht auf der Seite
+  neben Abstimmung und Nr. 1, mit eigener Quote und im Vergleich mit unseren Tipps auf denselben Stunden.
+- **Texte:** Seite und Docs nennen die Frist nicht mehr fest als „9 Minuten nach Beginn“.
+
+**Offen:** Wie Qubic Punkt 2 genau umsetzt (Mindeststunden, Gleichstände, wo die Vorhersage
+veröffentlicht wird), wissen wir nicht. Sobald es bekannt ist, passen wir unsere Regel an oder übernehmen
+die Zahlen von dort. Unser Test aus Abschnitt 13 (Epoche 242) zeigte für „folge dem Besten der letzten
+24 Stunden“ 55,6 % gegen 63,5 % bei 48 Stunden, damals noch mit der Frist H−1:09 und nur 63 Stunden.
+Das ist eine Tendenz, kein Beweis.
+
+**Zeitplan für den Wechsel:** Am 9. Dez. ab etwa 10:00 Uhr deutscher Zeit prüfen, ob die veröffentlichte
+v1.316.0 diesem Stand entspricht, dann vor 13:00 Uhr (Beginn von Epoche 243) ausliefern.

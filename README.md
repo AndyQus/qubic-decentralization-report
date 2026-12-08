@@ -29,7 +29,7 @@ publish at the resolution they need, and each with its own page:
 | **Burn** (`/dashboard/burn.html`) | How much QU is burned per day, and by which contract? | The RPC's `burnedQus` is a cumulative epoch aggregate — it does not move between boundaries, so it cannot answer "today". This counts the burn events themselves. |
 | **Mining Live** (`/dashboard/mining.html`) | What does the ant colony look like right now? | Live mining state is served from a node's peer port, not the RPC, and a node only answers for *now* — a reading not taken is gone. |
 | **Ticks Live** (`/dashboard/ticks.html`) | What is the network doing this second? | Every tick flies in as a cube — number, leader, transactions, burns, mining solutions, contract calls — relayed from a Bob node's WebSocket. Nothing is stored: it is the network as it happens. The successor of *Qubic Star Rain*, rebuilt to run on phones and, in a reduced form, on a watch. |
-| **BTC** (`/dashboard/btc.html`) | Which way did Bitcoin go this hour, and what does the ant colony do with it? | Since epoch 240 the mining task is the real hourly BTC direction, stored on-chain through Qubic's Price oracle and readable from a node's peer port. Each hour as it arrives, the colony's activity, and a record per epoch. Hourly BTC price and move as Qubic's Price oracle stored them on-chain (source Binance, attributed). The colony's call for each hour is rebuilt from public data (`tools/replayer`, qubic/core's own reference scorer, every walk checked against the error the node logged), fixed before the hour exists and judged after — hit rates for 6 h, 24 h, per day and per epoch. Which network calls is decided by its forecast record, not its score (since v0.17.0, on advice of Qubic's founder Come-from-Beyond): the best lineages of several identities are rebuilt, every rebuilt network is judged on the last 48 hours it could not have known, and the one with the highest lower bound of its hit rate calls; until one has 12 judged hours, the best-score network calls. Both rules are recorded every hour and compared on the page; "?" is an abstention. See `docs/CONCEPT_BTC_RANKING.md` (English) and `docs/CONCEPT_BTC_RANKING.de.md` (German). |
+| **BTC** (`/dashboard/btc.html`) | Which way did Bitcoin go this hour, and what does the ant colony do with it? | Since epoch 240 the mining task is the real hourly BTC direction, stored on-chain through Qubic's Price oracle and readable from a node's peer port. Each hour as it arrives, the colony's activity, and a record per epoch. Hourly BTC price and move as Qubic's Price oracle stored them on-chain (source Binance, attributed). The colony's call for each hour is rebuilt from public data (`tools/replayer`, qubic/core's own reference scorer, every walk checked against the error the node logged), fixed before the hour exists and judged after — hit rates for 6 h, 24 h, per day and per epoch. Which network calls is decided by its forecast record, not its score (since v0.17.0, on advice of Qubic's founder Come-from-Beyond): the best lineages of several identities are rebuilt, every rebuilt network is judged on the last 48 hours it could not have known, and the one with the highest lower bound of its hit rate calls; until one has 12 judged hours, the best-score network calls. Both rules are recorded every hour and compared on the page; "?" is an abstention. Beside them, never mixed in: the core's own official count (every computor and, from epoch 243, every candidate), the computors' vote, the official #1 and the 24-hour leader. Changes asked for by the community are listed at the bottom of the page and below ("BTC page: changes on request"). See `docs/CONCEPT_BTC_RANKING.md` (English) and `docs/CONCEPT_BTC_RANKING.de.md` (German). |
 | **Price** (`/dashboard/price.html`) | What does the price do around the computor payouts? | The payouts are protocol emission, so the public RPC carries no trace of them — this project derives them from a Bob node's end-epoch log, and is therefore the only place they can be lined up against a measured price series. |
 | **How it works** (`/how-it-works`) | What is measured, and how? | Generated from `docs/CONCEPT*.md` at build time, so the page cannot disagree with the concept it was built from. |
 
@@ -415,6 +415,8 @@ docker image prune -f              # remove the superseded image
 | `QDR_COLONY_SIDE_WALKS` | Rebuilt solutions per step shared by the other lineages, a different one first each step | `10` |
 | `QDR_COLONY_WINDOW_H` | Rolling window, in live hours, over which a network's forecast record is counted (CFB: not the whole epoch, models are retrained) | `48` |
 | `QDR_COLONY_MIN_DECIDED` | Judged hours (hits + misses, abstentions not counted) a network needs before its record can choose it; until then the best-score network calls | `12` |
+| `QDR_PREDICTION` | `0` switches off reading the core's official BTC count (message 84 for every computor and candidate, after each deadline) | `1` |
+| `QDR_PREDICTION_CANDIDATES` | Candidates (identities without a computor seat that published a solution this epoch) read besides the 676 computors, best score first | `2000` |
 | `QDR_REPLAYER` | Path of the replayer binary (`tools/replayer`, built into the image) | `/usr/local/bin/qdr-replay` |
 | `QDR_BURN_BACKFILL_DAYS` | Days of burn history to count on start, from before the worker existed (see below) | `7` (one epoch; `0` disables) |
 | `QDR_BURN_BACKFILL_CALLS` | Call budget for that backfill | `days x 300 + 100` (~270 calls buy one day) |
@@ -507,6 +509,34 @@ see. Two consequences worth knowing:
 
 Nothing is interpolated and nothing is back-filled before the first sample. A
 gap in the curve is a gap in the measurement, and is shown as one.
+
+## BTC page: changes on request
+
+What people asked for in the Qubic community (Discord), and what came of it, oldest first. The same
+list is at the bottom of the BTC page, in both languages. The reasons, with the quotes, are in
+`docs/CONCEPT_BTC_RANKING.md` / `.de.md` (sections 1, 12, 13 and 14).
+
+### English
+
+| Date | Who | Asked for | What came of it | Version |
+|---|---|---|---|---|
+| 2026-11-24 | Come-from-Beyond | The call should come from the network that predicts best, not the best score | Networks judged on hours they could not know, over a rolling 48-hour window (CFB: a number "from practice"); "?" is an abstention | v0.17.0 |
+| 2026-11-25 | QubicChurch | Is the core's own count (v1.314.0) the official one? | Answered by explaining the core's count and how it differs from ours; no code change at that time | – |
+| 2026-12-03 | Martis | A 55 % majority? Which hour are the calls for? | The core's official count beside our calls, never mixed in; the computor vote with "% agree" and the 55 % mark (from qubic.church, not a core rule) | v0.18.0, v0.18.1 |
+| 2026-12-05 | neener neener, odbashWizard, QubicMaxi | A 24-hour window instead of 48 hours; an ensemble that can stay out; why the official #1 never made our calls | Recomputed on the official answers: 24 hours did worse than 48, ensembles showed no robust gain, so nothing was changed. The #1 was never among the networks this page rebuilds (they are picked by score) | – |
+| 2026-12-05 | QubicChurch | The official #1 does not use the extra 9 minutes and also gets its "up" calls right | Checked: its up calls are right (12 of 17), and as far as we can see its answers were set in advance. Our earlier statement was corrected in public; its next 88 answers were stored for a test | – |
+| 2026-12-06 | Come-from-Beyond | Epoch 243: answers 60 minutes before the result; the most accurate model of the last 24 hours instead of an ensemble; candidates included | The page follows the new deadline, reads candidates too, and shows the 24-hour leader beside the vote and the official #1 (our reading; the core does not compute it) | v0.19.0 |
+
+### Deutsch
+
+| Datum | Wer | Gewünscht | Was daraus wurde | Version |
+|---|---|---|---|---|
+| 2026-11-24 | Come-from-Beyond | Der Tipp soll vom Netz kommen, das am besten vorhersagt, nicht vom besten Score | Netze werden auf Stunden bewertet, die sie nicht kennen konnten, über ein gleitendes 48-Stunden-Fenster (CFB: eine Zahl „aus der Praxis“); „?“ ist eine Enthaltung | v0.17.0 |
+| 2026-11-25 | QubicChurch | Ist die eigene Zählung des Cores (v1.314.0) die offizielle? | Beantwortet mit einer Erklärung der Core-Zählung und wie sie sich von unserer unterscheidet; damals keine Code-Änderung | – |
+| 2026-12-03 | Martis | Eine 55-%-Mehrheit? Für welche Stunde gelten die Tipps? | Die offizielle Zählung des Cores neben unseren Tipps, nie vermischt; die Computor-Abstimmung mit „% einig“ und der 55-%-Marke (von qubic.church, keine Regel des Cores) | v0.18.0, v0.18.1 |
+| 2026-12-05 | neener neener, odbashWizard, QubicMaxi | 24-Stunden- statt 48-Stunden-Fenster; ein Ensemble, das aussetzen kann; warum die offizielle Nr. 1 bei uns nie tippte | Auf den offiziellen Antworten nachgerechnet: 24 Stunden schnitten schlechter ab als 48, Ensembles ohne belastbaren Vorteil, deshalb keine Änderung. Die Nr. 1 war nie unter den Netzen, die diese Seite nachbaut (sie werden nach Score ausgesucht) | – |
+| 2026-12-05 | QubicChurch | Die offizielle Nr. 1 nutzt die zusätzlichen 9 Minuten nicht und trifft auch bei „rauf“ | Geprüft: Ihre Up-Tipps stimmen (12 von 17), und soweit wir sehen, standen ihre Antworten im Voraus fest. Unsere frühere Aussage wurde öffentlich korrigiert; ihre nächsten 88 Antworten wurden für einen Test gespeichert | – |
+| 2026-12-06 | Come-from-Beyond | Epoche 243: Antworten 60 Minuten vor dem Ergebnis; das genaueste Modell der letzten 24 Stunden statt eines Ensembles; Kandidaten eingeschlossen | Die Seite folgt der neuen Frist, liest auch Kandidaten und zeigt den 24-Stunden-Besten neben der Abstimmung und der offiziellen Nr. 1 (unsere Umsetzung; der Core berechnet das nicht selbst) | v0.19.0 |
 
 ## Status
 

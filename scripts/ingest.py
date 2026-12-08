@@ -138,9 +138,10 @@ def start_colony_tracker(store: Store, interval: int) -> threading.Thread:
 
 def start_prediction_reader(client, store: Store) -> threading.Thread:
     """Read the core's own count of BTC predictions (message 84 for every
-    computor) shortly after each hour's deadline, so every closed hour is read
-    once its answers are final (qdr/prediction.py). About a minute per read;
-    the computor list is fetched once per epoch."""
+    computor and every candidate that published a solution) shortly after each
+    hour's deadline -- the deadline the node reports -- so every closed hour is
+    read once its answers are final (qdr/prediction.py). About a minute per
+    read for the computors; the computor list is fetched once per epoch."""
     from qdr import antnode, prediction
 
     cache: dict[int, list[str]] = {}
@@ -151,18 +152,24 @@ def start_prediction_reader(client, store: Store) -> threading.Thread:
             cache[epoch] = list(client.computors(epoch))
         return cache[epoch]
 
+    def candidates(epoch: int) -> list[str]:
+        return store.ant_solution_pubkeys(epoch)
+
     def loop() -> None:
+        deadline_s = prediction.DEFAULT_DEADLINE_S
         while True:
             try:
-                got = prediction.read(store, antnode.fetch_peers(), computors)
+                got = prediction.read(store, antnode.fetch_peers(), computors, candidates=candidates)
+                deadline_s = int(got.get("deadline_s") or deadline_s)
                 if got.get("state") == "read":
-                    print(f"[prediction] epoch {got['epoch']}: {got['qualified']} qualified, "
-                          f"{got['answered']} of {got['queried']} computors answered")
+                    print(f"[prediction] epoch {got['epoch']}: {got['qualified']} qualified "
+                          f"({got.get('candidates', 0)} candidates), "
+                          f"{got['answered']} of {got['queried']} identities answered")
                 elif got.get("state") != "training":
                     print(f"[prediction] {got.get('state')}", file=sys.stderr)
             except Exception as e:      # other people's nodes: never kill the worker
                 print(f"[prediction] read failed: {e}", file=sys.stderr)
-            time.sleep(max(30.0, prediction.next_read_at(time.time()) - time.time()))
+            time.sleep(max(30.0, prediction.next_read_at(time.time(), deadline_s) - time.time()))
 
     t = threading.Thread(target=loop, name="prediction-reader", daemon=True)
     t.start()

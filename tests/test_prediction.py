@@ -185,3 +185,120 @@ def test_consensus_needs_55_percent_on_one_side():
     assert t["majority"] == 2 and t["consensus"] == 2
     t = run(0, 0, n_none=3)                # nobody voted
     assert t["agree"] is None and t["consensus"] == 2
+
+
+# -- v1.316.0 (epoch 243): deadline H-1:00, candidates, the 24-hour leader -------------
+
+DL316 = 3600
+
+
+def test_known_before_follows_the_deadline():
+    h = FIRST + 30
+    # H-1:09: H-1 is stored at ~H-1:05, before the close -> counters up to H-1
+    assert prediction.known_before(h, 3060) == h
+    # H-1:00: H-1 is stored only after the close -> counters up to H-2
+    assert prediction.known_before(h, DL316) == h - 1
+
+
+def test_next_read_follows_the_nodes_deadline():
+    t0 = antask.hour_at(FIRST)                           # a full hour = a deadline at 60 min
+    assert prediction.next_read_at(t0, DL316, after_s=90) - t0 == 90
+    assert prediction.DEFAULT_DEADLINE_S == DL316
+
+
+def test_the_official_leader_at_h_minus_1_00_does_not_know_h_minus_1():
+    """With the deadline at H-1:00 the core has not counted H-1 when H closes:
+    the #1 at the close is ranked on the hours up to H-2."""
+    hours = list(range(FIRST, FIRST + 60))
+    h = FIRST + 61                                       # H-1 = FIRST + 60, not counted yet
+    tg = targets({**{x: 1 for x in hours}, FIRST + 60: 0})
+    counted = prediction._counted(tg)
+    late = antask.hour_at(h)
+    # a: 59/60 on the known hours, right on H-1; b: 60/60 known, wrong on H-1
+    a = row("a", answers({**{x: 1 for x in hours[1:]}, hours[0]: 0, FIRST + 60: 0, h: 0}), read_at=late)
+    b = row("b", answers({**{x: 1 for x in hours}, FIRST + 60: 1, h: 1}), read_at=late)
+    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in (a, b)}
+    t = prediction.tally([a, b], h, ctrs, DL316, final_only=True)
+    assert t["leader"]["identity"].startswith("B") and (t["leader"]["hours"], t["leader"]["correct"]) == (60, 60)
+    t = prediction.tally([a, b], h, ctrs, 3060, final_only=True)    # the old deadline knows H-1: a tie on 60/61 ...
+    assert (t["leader"]["hours"], t["leader"]["correct"]) == (61, 60)
+
+
+def test_leader24_takes_the_best_of_the_last_24_known_hours_candidates_included():
+    hours = list(range(FIRST, FIRST + 40))
+    h = FIRST + 41                                       # known: up to FIRST + 39 (H-2)
+    tg = targets({x: 1 for x in hours + [FIRST + 40]})
+    counted = prediction._counted(tg)
+    late = antask.hour_at(h)
+    window = hours[-24:]                                 # FIRST+16 .. FIRST+39
+    # comp: right on all 40 but wrong on 4 of the window -> 20/24
+    comp = row("c" * 64, answers({**{x: 1 for x in hours}, **{x: 0 for x in window[:4]}, h: 1}), read_at=late)
+    # cand: a candidate, 22/24 in the window, bad before it -> best over 24 h
+    cand = dict(row("d" * 64, answers({**{x: 0 for x in hours[:16]}, **{x: 1 for x in window[2:]}, h: 0}),
+                    read_at=late), computor=0)
+    # late: 24/24, but qualified inside the window -> not counted for all 24
+    newb = row("e" * 64, answers({**{x: 1 for x in hours}, h: 1}), first=window[1], read_at=late)
+    rows = [comp, cand, newb]
+    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in rows}
+    t = prediction.tally(rows, h, ctrs, DL316, final_only=True, counted=counted)
+    L = t["leader24"]
+    assert L["identity"].startswith("D") and L["computor"] is False
+    assert (L["correct"], L["hours"], L["answer"]) == (22, 24, 0)
+    # the vote and the official #1 stay the computors'
+    assert t["participants"] == 2 and t["candidates"] == 1 and t["ups"] == 2 and t["downs"] == 0
+
+
+def test_leader24_needs_24_counted_hours_and_breaks_ties_by_the_whole_phase():
+    hours = list(range(FIRST, FIRST + 30))
+    h = FIRST + 31
+    tg = targets({x: 1 for x in hours + [FIRST + 30]})
+    counted = prediction._counted(tg)
+    late = antask.hour_at(h)
+    win = hours[-24:]
+    # both 23/24 in the window; x is better before it (whole-phase accuracy)
+    x = row("x", answers({**{k: 1 for k in hours}, win[0]: 0, h: 1}), read_at=late)
+    y = row("y", answers({**{k: 1 for k in win}, **{k: 0 for k in hours[:6]}, win[5]: 0, h: 0}), read_at=late)
+    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in (x, y)}
+    t = prediction.tally([x, y], h, ctrs, DL316, final_only=True, counted=counted)
+    assert t["leader24"]["identity"].startswith("X") and t["leader24"]["correct"] == 23
+    # too early in the phase: fewer than 24 counted hours known
+    t = prediction.tally([x, y], FIRST + 20, ctrs, DL316, final_only=True, counted=counted)
+    assert t["leader24"] is None
+
+
+def test_store_keeps_candidates_apart_and_lists_solution_identities(tmp_path):
+    store = Store(str(tmp_path / "q.db"))
+    rows = [row("a" * 64, answers({})), dict(row("b" * 64, answers({})), computor=0)]
+    store.put_prediction_read(243, {"phase": "prediction", "first_hour": FIRST, "deadline_s": DL316}, rows, 2, 2, 1)
+    got = {r["pubkey"]: r["computor"] for r in store.prediction_identities(243)}
+    assert got == {"a" * 64: 1, "b" * 64: 0}
+    sol = lambda tick, pk, score: {"tick": tick, "tx_index": 0, "pubkey": pk, "nonce": "00" * 32,
+                                   "parent_tick": 0, "parent_index": 4294967295, "anchor_tick": 1, "score": score}
+    store.put_ant_solutions(243, [sol(1, "11" * 32, 5000), sol(2, "22" * 32, 4000), sol(3, "11" * 32, 3000)])
+    assert store.ant_solution_pubkeys(243) == ["11" * 32, "22" * 32]
+
+
+def test_read_asks_computors_and_candidates(monkeypatch, tmp_path):
+    from qdr import antnode
+    store = Store(str(tmp_path / "q.db"))
+    comp_pk, cand_pk = "11" * 32, "22" * 32
+    comp_id = antask.identity_from_pubkey(comp_pk)
+    monkeypatch.setattr(antnode, "query_prediction_phase", lambda ip, timeout=5.0: {
+        "phase": "prediction", "first_hour": FIRST, "deadline_s": DL316, "threshold": 8760, "source_ip": ip})
+
+    class Ctx:
+        epoch = 243
+    monkeypatch.setattr(antnode, "query_epoch_context", lambda ip, timeout=5.0: Ctx())
+    asked = []
+
+    def ids(ips, pks):
+        asked.extend(pks)
+        return {pk: {"qualified": True, "first_hour": FIRST, "hours": 0, "correct": 0, "solution": None,
+                     "base_hour": BASE, "answers": answers({})} for pk in pks}
+    monkeypatch.setattr(antnode, "query_prediction_identities", ids)
+    got = prediction.read(store, ["1.2.3.4"], lambda e: [comp_id], now=5,
+                          candidates=lambda e: [comp_pk, cand_pk])
+    assert sorted(asked) == [comp_pk, cand_pk]           # the computor is not asked twice
+    assert got["candidates"] == 1 and got["deadline_s"] == DL316
+    flags = {r["pubkey"]: r["computor"] for r in store.prediction_identities(243)}
+    assert flags == {comp_pk: 1, cand_pk: 0}

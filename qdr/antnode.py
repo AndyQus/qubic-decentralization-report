@@ -56,7 +56,8 @@ PREDICTION_IDENTITY_SIZE = 24 + 168
 # The core's switch rule (public_settings.h); the reply does not carry it, so it
 # must follow the core by hand. v1.314.0 (epoch 241): 226 computors, 12 correct
 # hours. v1.315.0 (epoch 242): the first computor switches, ranked by accuracy
-# from 50 correct hours. (threshold and deadlineSeconds are in the reply itself.)
+# from 50 correct hours. v1.316.0 (epoch 243): unchanged here; the threshold
+# (8760) and the deadline (3600 s) changed, and both are in the reply itself.
 PREDICTION_SWITCH_COMPUTORS = 1
 PREDICTION_MIN_CORRECT = 50
 PREDICTION_FIRST_EPOCH = 241

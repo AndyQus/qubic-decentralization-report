@@ -1,16 +1,19 @@
 """The core's own count of BTC predictions, read from the nodes and set beside ours.
 
 Since qubic/core v1.314.0 (epoch 241) a node counts every identity's BTC answers
-itself (core doc/ant_colony_mining.md 2.4a). Rules as of v1.315.0 (epoch 242):
+itself (core doc/ant_colony_mining.md 2.4a). Rules as of v1.316.0 (epoch 243):
 
   * the epoch switches from training to prediction once the first computor has
-    qualified; an identity qualifies with a solution of at most 3504 errors;
+    qualified; an identity qualifies with its first accepted solution (threshold
+    8760 errors, the whole frame; 3504 in epoch 242). Computors and candidates
+    qualify alike; the core ranks the two groups on their own;
   * for hour H (the move from H-1:00 to H:00, named by its end like every hour
     here) an identity's answer is its current network's output at the slot of H;
     every newer qualifying solution replaces the answers of the hours still open;
-  * the deadline of H is 51 minutes before H ends, i.e. H-1:09 -- about four
-    minutes after the price of H-1 is stored on-chain, nine minutes into the
-    move it predicts. After it H is closed and its answers are final;
+  * the deadline of H is the deadline_s the node reports before H ends: 3600 s
+    from epoch 243, i.e. H-1:00 -- before the move begins, before the price of
+    H-1 is stored. (Epoch 242: 3060 s, H-1:09, nine minutes into the move.)
+    After it H is closed and its answers are final;
   * when H's price is stored, every identity taking part gets one more counted
     hour, and one more correct hour if its answer equals the target; no answer
     counts as wrong. From 50 correct hours an identity is ranked by accuracy.
@@ -18,10 +21,20 @@ itself (core doc/ant_colony_mining.md 2.4a). Rules as of v1.315.0 (epoch 242):
 Our own calls (qdr/colony.py) are fixed before the hour begins, about 55 minutes
 before the move -- a strict forecast. The core's count is the official one: it
 decides the seats. Neither is wrong; they answer different questions, so the
-page shows both (docs/CONCEPT_BTC_RANKING.md section 12).
+page shows both (docs/CONCEPT_BTC_RANKING.md sections 12 and 14).
 
-Reading: message 84 for each of the epoch's 676 computors (the identities that
-publish solutions are computors: checked 2026-12-03 against the rebuilt board).
+The 24-hour leader: CFB announced on 2026-12-06 that from epoch 243 the network's
+call comes from "most accurate model (based on last 24 hours)" instead of an
+ensemble, candidates included. The core does not compute it (not in v1.316.0),
+so this is our reading of it, rebuilt here: for each hour, the identity --
+computor or candidate -- with the most correct hours among the last 24 counted
+hours known when the hour closed (it must have been counted for all 24); ties by
+its accuracy over the whole phase, then more counted hours, then its solution's
+tick. Its answer for the hour is the 24-hour leader's call.
+
+Reading: message 84 for each of the epoch's 676 computors, and for the candidates:
+every other identity that published an ant-colony solution this epoch (from the
+ANT_SOLU logs the colony scan stores), best score first, up to CANDIDATES_MAX.
 A reply carries the identity's 168 answers and its counters. Answers of closed
 hours never change, so one stored reply per identity -- the newest -- holds the
 official answers of every hour closed before it was read. From those and the
@@ -34,6 +47,7 @@ answering now, so ties are broken by more counted hours, then by that tick.
 """
 from __future__ import annotations
 
+import os
 import time
 from bisect import bisect_left
 from fractions import Fraction
@@ -43,7 +57,12 @@ from qdr import antask, antnode
 
 SLOTS = 168                       # BPP9000_SHIFT_CAP: the hours an epoch answers
 MIN_CORRECT = antnode.PREDICTION_MIN_CORRECT
-DEFAULT_DEADLINE_S = 3060         # v1.315.0: 51 min before the hour ends
+DEFAULT_DEADLINE_S = 3600         # v1.316.0: 60 min before the hour ends (v1.315.0: 3060)
+# The oracle stores an hour's price about five minutes after the hour (core doc
+# 2.3a). An hour closing before that has only the hours up to the one before.
+STORE_LAG_S = 300
+LEADER_WINDOW_H = 24              # CFB 2026-12-06: "most accurate model (based on last 24 hours)"
+CANDIDATES_MAX = int(os.environ.get("QDR_PREDICTION_CANDIDATES", "2000"))
 TOP_SHOWN = 10
 # A consensus call needs this share of the votes on one side: the mark of the
 # Jetski ANN Explorer, which qubic.church shows (2026-12-03). Not a core rule.
@@ -53,9 +72,12 @@ AGREEMENT = 0.55
 # -- reading -------------------------------------------------------------------
 
 def read(store, peers: list[str], computors: Callable[[int], list[str]],
-         now: Optional[int] = None) -> dict:
-    """Ask a node for the phase, then every computor of the epoch for its state
-    (message 84), and store the qualified ones. Returns a short status."""
+         now: Optional[int] = None,
+         candidates: Optional[Callable[[int], list[str]]] = None) -> dict:
+    """Ask a node for the phase, then every computor of the epoch and every
+    candidate (`candidates`: public keys, hex, best first) for its state
+    (message 84), and store the qualified ones. Returns a short status with the
+    node's deadline, so the next read can follow it."""
     phase, ctx = None, None
     for ip in peers[:8]:
         phase = antnode.query_prediction_phase(ip, timeout=5.0)
@@ -67,9 +89,10 @@ def read(store, peers: list[str], computors: Callable[[int], list[str]],
     if phase is None or ctx is None:
         return {"state": "no-node"}
     epoch = int(ctx.epoch)
+    deadline_s = int(phase.get("deadline_s") or DEFAULT_DEADLINE_S)
     if phase.get("phase") != "prediction":
         store.put_prediction_read(epoch, phase, [], 0, 0, int(now or time.time()))
-        return {"state": "training", "epoch": epoch}
+        return {"state": "training", "epoch": epoch, "deadline_s": deadline_s}
     ids = computors(epoch)
     keys = {}
     for ident in ids:
@@ -77,6 +100,17 @@ def read(store, peers: list[str], computors: Callable[[int], list[str]],
             keys[antask.pubkey_from_identity(ident)] = ident
         except ValueError:
             continue
+    seat = set(keys)
+    if candidates is not None:
+        n = 0
+        for pk in candidates(epoch):
+            pk = str(pk).lower()
+            if pk in keys:
+                continue
+            if n >= CANDIDATES_MAX:
+                break
+            keys[pk] = antask.identity_from_pubkey(pk)
+            n += 1
     first = phase["source_ip"]
     order = [first] + [ip for ip in peers[:6] if ip != first]
     replies = antnode.query_prediction_identities(order, list(keys))
@@ -88,10 +122,11 @@ def read(store, peers: list[str], computors: Callable[[int], list[str]],
         sol = r.get("solution") or {}
         rows.append({"pubkey": pk, "identity": keys[pk], "first_hour": r["first_hour"], "hours": r["hours"],
                      "correct": r["correct"], "sol_tick": sol.get("tick"), "sol_index": sol.get("index"),
-                     "base_hour": r["base_hour"], "answers": r["answers"]})
+                     "base_hour": r["base_hour"], "answers": r["answers"], "computor": int(pk in seat)})
     store.put_prediction_read(epoch, phase, rows, len(keys), len(replies), read_at)
     return {"state": "read", "epoch": epoch, "queried": len(keys), "answered": len(replies),
-            "qualified": len(rows)}
+            "qualified": len(rows), "candidates": sum(1 for r in rows if not r["computor"]),
+            "deadline_s": deadline_s}
 
 
 def next_read_at(now: float, deadline_s: int = DEFAULT_DEADLINE_S, after_s: int = 90) -> float:
@@ -117,6 +152,22 @@ def deadline_at(hour: int, deadline_s: int) -> int:
     return antask.hour_at(hour) - int(deadline_s)
 
 
+def known_before(hour: int, deadline_s: int) -> int:
+    """The first hour whose price was not yet stored when `hour` closed: the
+    core's counters at the close cover the counted hours before it. With the
+    deadline at H-1:09 that is H (H-1 is stored at ~H-1:05); at H-1:00 it is
+    H-1 -- H-1 is stored only after the close."""
+    dl = deadline_at(hour, deadline_s)
+    h = int(hour)
+    while antask.hour_at(h - 1) + STORE_LAG_S > dl:
+        h -= 1
+    return h
+
+
+def is_computor(r: dict) -> bool:
+    return bool(int(r.get("computor", 1)))
+
+
 def _counted(targets: dict) -> list[int]:
     """The hours that count, oldest first: stored, with a price of their own."""
     return sorted(h for h, t in targets.items() if not t.get("filled"))
@@ -140,8 +191,8 @@ class Counters:
             self.cum.append((n, ok))
 
     def before(self, hour: int) -> tuple[int, int]:
-        """(counted, correct) over the counted hours before `hour` -- the state
-        when `hour` closed (H-1 is stored at ~H-1:05, before H's deadline)."""
+        """(counted, correct) over the counted hours before `hour`. The state
+        when hour H closed is before(known_before(H, deadline_s))."""
         return self.cum[bisect_left(self.hours, int(hour))]
 
 
@@ -167,13 +218,44 @@ def rank_key(hours: int, correct: int, sol_tick) -> tuple:
     return (-Fraction(correct, hours) if hours else 0, -hours, int(sol_tick or 1 << 62))
 
 
-def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: int, final_only: bool) -> dict:
-    """One hour as the core sees it: who takes part, how they answered, and the
-    answer of the identity leading its accuracy ranking when the hour closed.
-    `final_only`: count only replies read after the deadline (a closed hour)."""
+def leader24(use: list[dict], hour: int, ctrs: dict[str, "Counters"], counted: list[int],
+             deadline_s: int, window_h: int = LEADER_WINDOW_H) -> Optional[dict]:
+    """The 24-hour leader for `hour` (module doc): among `use` -- computors and
+    candidates -- the identity with the most correct hours over the last
+    `window_h` counted hours known when the hour closed, counted for all of
+    them. None until the phase has that many counted hours."""
+    kb = known_before(hour, deadline_s)
+    i = bisect_left(counted, kb)
+    if i < window_h:
+        return None
+    lo = counted[i - window_h]
+    best, out = None, None
+    for r in use:
+        c = ctrs[r["pubkey"]]
+        n1, ok1 = c.before(kb)
+        n0, ok0 = c.before(lo)
+        if n1 - n0 < window_h:
+            continue
+        k = (-(ok1 - ok0), -Fraction(ok1, n1), -n1, int(r.get("sol_tick") or 1 << 62))
+        if best is None or k < best:
+            best = k
+            out = {"identity": r["identity"], "answer": answer(r, hour), "correct": ok1 - ok0,
+                   "hours": window_h, "computor": is_computor(r)}
+    return out
+
+
+def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: int, final_only: bool,
+          counted: Optional[list[int]] = None) -> dict:
+    """One hour as the core sees it: which computors take part, how they
+    answered, the answer of the computor leading its accuracy ranking when the
+    hour closed, and -- given `counted` -- the 24-hour leader among computors
+    and candidates. `final_only`: count only replies read after the deadline
+    (a closed hour)."""
     dl = deadline_at(hour, deadline_s)
-    part = [r for r in rows if int(r["first_hour"]) <= hour and answer(r, hour) is not None]
-    use = [r for r in part if int(r["read_at"]) >= dl] if final_only else part
+    every = [r for r in rows if int(r["first_hour"]) <= hour and answer(r, hour) is not None]
+    every_use = [r for r in every if int(r["read_at"]) >= dl] if final_only else every
+    part = [r for r in every if is_computor(r)]
+    use = [r for r in every_use if is_computor(r)]
     votes = [answer(r, hour) for r in use]
     ups, downs = votes.count(1), votes.count(0)
     # "% agree": the share of the votes on the majority side (no answer is no
@@ -182,8 +264,9 @@ def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: in
     agree = round(max(ups, downs) / (ups + downs), 4) if ups + downs else None
     side = 1 if ups > downs else 0 if downs > ups else None
     leader, best = None, None
+    kb = known_before(hour, deadline_s)
     for r in use:
-        n, ok = ctrs[r["pubkey"]].before(hour)
+        n, ok = ctrs[r["pubkey"]].before(kb)
         if ok < MIN_CORRECT:
             continue
         k = rank_key(n, ok, r.get("sol_tick"))
@@ -194,7 +277,8 @@ def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: in
             "majority": side if side is not None else (2 if votes else None),
             "agree": agree,
             "consensus": side if side is not None and agree >= AGREEMENT else (2 if votes else None),
-            "leader": leader}
+            "leader": leader, "candidates": len(every) - len(part),   # like participants: before the final filter
+            "leader24": leader24(every_use, hour, ctrs, counted, deadline_s) if counted is not None else None}
 
 
 def _judge(call: Optional[int], up) -> Optional[bool]:
@@ -226,8 +310,10 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
     deadline_s = int(phase.get("deadline_s") or DEFAULT_DEADLINE_S)
     out = {"epoch": epoch, "phase": phase.get("phase"), "read_at": rd["read_at"], "queried": rd["queried"],
            "answered": rd["answered"], "qualified": rd["qualified"], "deadline_s": deadline_s,
-           "min_correct": MIN_CORRECT, "first_hour": phase.get("first_hour")}
+           "threshold": phase.get("threshold"), "min_correct": MIN_CORRECT, "first_hour": phase.get("first_hour"),
+           "leader_window_h": LEADER_WINDOW_H}
     rows = store.prediction_identities(epoch) if phase.get("phase") == "prediction" else []
+    out["candidates"] = sum(1 for r in rows if not is_computor(r))
     if not rows:
         return dict(out, ranking=[], hours=[], open=[], stats=None, check=None)
 
@@ -242,7 +328,8 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
         return (not ranked,) + rank_key(int(r["hours"]), int(r["correct"]), r.get("sol_tick"))
     ahead = [h for h in (running_hour, running_hour + 1) if h is not None] if running_hour is not None else []
     ranking = []
-    for r in sorted(rows, key=now_key)[:TOP_SHOWN]:
+    seats = [r for r in rows if is_computor(r)]
+    for r in sorted(seats, key=now_key)[:TOP_SHOWN]:
         ranking.append({"identity": r["identity"], "hours": r["hours"], "correct": r["correct"],
                         "accuracy": round(r["correct"] / r["hours"], 4) if r["hours"] else None,
                         "ranked": int(r["correct"]) >= MIN_CORRECT, "first_hour": r["first_hour"],
@@ -259,19 +346,20 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
     hours_out = []
     h = first
     while deadline_at(h, deadline_s) <= last and h - base <= SLOTS:
-        t = tally(rows, h, ctrs, deadline_s, final_only=True)
+        t = tally(rows, h, ctrs, deadline_s, final_only=True, counted=counted)
         tgt = targets.get(h)
         up = None if tgt is None or tgt.get("filled") else int(tgt["up"])
         lead = t["leader"]["answer"] if t["leader"] else None
+        lead24 = t["leader24"]["answer"] if t["leader24"] else None
         t.update(up=up, leader_hit=_judge(lead, up), majority_hit=_judge(t["majority"], up),
-                 consensus_hit=_judge(t["consensus"], up))
+                 consensus_hit=_judge(t["consensus"], up), leader24_hit=_judge(lead24, up))
         hours_out.append(t)
         h += 1
     open_ = []
     for h in ahead:
         if any(x["hour"] == h for x in hours_out):
             continue
-        t = tally(rows, h, ctrs, deadline_s, final_only=False)
+        t = tally(rows, h, ctrs, deadline_s, final_only=False, counted=counted)
         t["closes_at"] = deadline_at(h, deadline_s)
         open_.append(t)
 
@@ -293,10 +381,13 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
         "majority": _rate([x["majority_hit"] for x in judged], sum(1 for x in judged if x["majority"] == 2)),
         # only hours with at least AGREEMENT on one side; `unsure` = no consensus
         "consensus": _rate([x["consensus_hit"] for x in judged], sum(1 for x in judged if x["consensus"] == 2)),
+        "leader24": _rate([x["leader24_hit"] for x in judged if x["leader24"]],
+                          sum(1 for x in judged if x["leader24"] and x["leader24"]["answer"] == 2)),
         "agreement": AGREEMENT,
         "vs_leader": versus("leader_hit"),
         "vs_majority": versus("majority_hit"),
         "vs_consensus": versus("consensus_hit"),
+        "vs_leader24": versus("leader24_hit"),
     }
-    return dict(out, ranking=ranking, ranked=sum(1 for r in rows if int(r["correct"]) >= MIN_CORRECT),
+    return dict(out, ranking=ranking, ranked=sum(1 for r in seats if int(r["correct"]) >= MIN_CORRECT),
                 hours=hours_out, open=open_, stats=stats, check=check(rows, targets, counted))

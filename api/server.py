@@ -630,12 +630,17 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     identity's hits itself (core doc 2.4a).
 
     `official` is that count, read from the nodes after every deadline
-    (message 84 for every computor) and set beside ours, never mixed in: the
-    core's deadline for an hour is 9 minutes into it, ours before it begins.
-    `ranking` is the core's ranking now, `hours` every closed hour with the
-    computors' vote and the answer of the core's #1 (once one has 50 correct
-    hours), `stats` both and ours on the same hours, `check` how many
-    identities' counters the rebuild reproduces (docs/CONCEPT_BTC_RANKING.md 12).
+    (message 84 for every computor and every candidate that published a
+    solution) and set beside ours, never mixed in. The core's deadline is the
+    node's `deadline_s` before the hour ends: 9 minutes into the hour in epoch
+    242, its start from epoch 243 (v1.316.0); ours is fixed before that.
+    `ranking` is the core's computor ranking now, `hours` every closed hour with
+    the computors' vote, the answer of the core's #1 (once one has 50 correct
+    hours) and `leader24` -- the identity, computor or candidate, with the most
+    correct hours over the last 24 counted hours (our reading of CFB's
+    announcement of 2026-12-06; the core does not compute it). `stats` has each
+    and ours on the same hours, `check` how many identities' counters the
+    rebuild reproduces (docs/CONCEPT_BTC_RANKING.md sections 12 and 14).
     """
     import time as _t
 

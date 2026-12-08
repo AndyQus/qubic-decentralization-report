@@ -402,6 +402,7 @@ CREATE TABLE IF NOT EXISTS prediction_identities (
     base_hour   INTEGER NOT NULL,
     answers     TEXT NOT NULL,
     read_at     INTEGER NOT NULL,
+    computor    INTEGER NOT NULL DEFAULT 1,  -- 0: a candidate (v1.316.0 on)
     PRIMARY KEY (epoch, pubkey)
 );
 
@@ -599,6 +600,9 @@ class Store:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(btc_hours)")}
         if "price" not in cols:
             conn.execute("ALTER TABLE btc_hours ADD COLUMN price REAL")
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(prediction_identities)")}
+        if "computor" not in cols:
+            conn.execute("ALTER TABLE prediction_identities ADD COLUMN computor INTEGER NOT NULL DEFAULT 1")
         conn.commit()
         return conn
 
@@ -1447,6 +1451,15 @@ class Store:
                 (int(epoch), int(limit))).fetchall()
         return [dict(r) for r in rows]
 
+    def ant_solution_pubkeys(self, epoch: int, limit: int = 8192) -> list[str]:
+        """Every identity that published an ant-colony solution in `epoch`,
+        best score first (hex public keys)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT pubkey FROM ant_solutions WHERE epoch=? GROUP BY pubkey ORDER BY MIN(score) ASC LIMIT ?",
+                (int(epoch), int(limit))).fetchall()
+        return [r[0] for r in rows]
+
     def best_ant_solutions_per_identity(self, epoch: int, limit: int, scan_cap: int = 200_000) -> list[dict]:
         """The best solution of each identity (lowest error; among equals the
         newest), best identities first -- one tip per tree.
@@ -1596,10 +1609,10 @@ class Store:
         with self._tx() as c:
             c.executemany(
                 "INSERT OR REPLACE INTO prediction_identities (epoch,pubkey,identity,first_hour,hours,correct,"
-                "sol_tick,sol_index,base_hour,answers,read_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "sol_tick,sol_index,base_hour,answers,read_at,computor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 [(int(epoch), r["pubkey"], r["identity"], int(r["first_hour"]), int(r["hours"]),
                   int(r["correct"]), r.get("sol_tick"), r.get("sol_index"), int(r["base_hour"]),
-                  r["answers"], int(read_at)) for r in rows])
+                  r["answers"], int(read_at), int(r.get("computor", 1))) for r in rows])
             c.execute("INSERT OR REPLACE INTO prediction_reads (epoch,phase,queried,answered,qualified,read_at) "
                       "VALUES (?,?,?,?,?,?)",
                       (int(epoch), _json.dumps(phase), int(queried), int(answered), len(rows), int(read_at)))

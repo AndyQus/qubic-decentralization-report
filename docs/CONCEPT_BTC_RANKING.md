@@ -167,6 +167,10 @@ In all, that is up to about half an hour of one core per hour.
   that the side lines keep up (`call.selection.lines`, state `waiting`).
 - **Core ranking:** as soon as the core publishes prediction quality itself (CFB, answer 3), take
   its data and show our ranking as a cross-check. It is coming with v1.314.0, see section 9.
+- **Window and ensemble recomputed (2026-12-05):** 24 h worse than 48 h, no robust gain from an
+  ensemble; open whether the official answers become candidates. See section 13.
+- **Epoch 243 (v1.316.0):** deadline before the hour, candidates, the 24-hour leader as our reading
+  of CFB's announcement; how Qubic does it exactly is open. See section 14.
 - **Report back to CFB:** after the first full epoch, send the numbers "by record vs. by score".
 
 ---
@@ -489,3 +493,163 @@ page now shows, beside the simple majority, `agree` (the share of the votes on t
 no answer is no vote) and `consensus` (only from `prediction.AGREEMENT` = 55 %), applied to the
 official answers at the core's deadline; `stats.consensus` counts the hours without consensus as
 `unsure`. First state: 9 of 30 hours reach the mark, 5 of them right.
+
+---
+
+## 13. Discord questions on the window, an ensemble and the official #1 (2026-12-05)
+
+**Occasion:** on 5 Dec several questions about the BTC page came up on Discord. This section records
+what was asked, what we recomputed, what we answered and where we had to correct ourselves. Nothing
+in the code was changed.
+
+### The questions (Discord, 15:27–15:38)
+
+- **neener neener:** one particular ID looks good. Only our page could push it, but it picks the
+  48-hour leaders, and this ID was never considered and never made a call. Proposal: "switch to 24
+  hours or whatever the stats show". Also: "traders can do ensemble to stay out, if conservative".
+- **odbashWizard:** asked us to check.
+- **QubicMaxi:** what accuracy? (neener: "61.7% for the epoch without staying out".) Does it predict
+  every hour? How many predictions this epoch?
+
+Meant was the core's official #1, **PZCSNDXJJLZAMETMUXOQATPCCOFAKXCWLQWFHSDBLHDFMFLMXDCMABCHFFKB**
+(56 of 77 hours, 72.7 %). The 61.7 % fit several IDs at 47 of 76; no single one could be matched.
+
+### Recomputed
+
+**Data:** message 84 for all 676 computors of epoch 242, 155 of them qualified, hours 40658–40734
+(77 hours, BTC up 28 times, down 49 times). Our computation gave exactly the core's `correct`
+counters for all 155.
+
+**Window:** replayed hour by hour: "follow the identity with the best record of the last X hours".
+For hour H only hours up to H−2 count (those known when choosing), ranked by the Wilson lower bound,
+at least 12 judged hours (6 for 12 h). Judged on 63 hours:
+
+| Window | 12 h | 24 h | 36 h | 48 h | 72 h | whole phase |
+|---|---|---|---|---|---|---|
+| Hits | 32/63 (50.8 %) | 35/63 (55.6 %) | 40/63 (63.5 %) | 40/63 (63.5 %) | 40/63 (63.5 %) | 40/63 (63.5 %) |
+
+Shorter windows are worse. **We stay at 48 h.**
+
+**Ensemble:** 21 variants (best 5, 9, 15 or all; a call only from 50–80 % agreement, otherwise stay
+out; window 24 h, 48 h, whole phase). Result 47–59 % on the hours called; one variant 69 %, but on
+only 26 hours. Out of 21 tries that is not a robust result. **No ensemble.**
+
+**Limits of this computation:** it runs on the official answers, not on our own networks, whose
+outputs live only in the server's database. And 63–77 hours show a tendency, not proof. Recompute
+before changing `QDR_COLONY_WINDOW_H`, always with "always down / always up" on the same hours beside
+it.
+
+### Our first answer and what was wrong with it
+
+We posted the numbers (window, ensemble, our 38 of 64 calls = 59.4 %, the leader answered all 77
+hours). About PZCS we wrote: it said "down" in 60 of 77 hours, "always down" alone scores 63.6 %, so
+its rate was "part luck, part a down-market bet", and like all official answers it benefits from the
+deadline 9 minutes into the move.
+
+**QubicChurch objected (19:26–19:34):** the ID doesn't use the 9 minutes. Its answers have barely
+changed since 2 Dec ("164 of 166 never changed"); it wrote the week in advance. And its up calls are
+12 of 17 right, in a week with only 28 up hours of 77; "always down" can't do that. Probability
+"<1%". Plus the link https://qubic.church/bpp9000/research.
+
+**Checked:**
+
+- Up calls 12 of 17 right, down calls 44 of 60. Correct.
+- Two reads about an hour apart: only 6 of 168 answers changed, all for hours 2–3 days ahead (40783
+  and later). The solution changed meanwhile (tick 92919238 → 92919971); the near answers stayed the
+  same. This supports QubicChurch. "164 of 166 since 2 Dec" we cannot check; we have no states that
+  old.
+- 56 of 77 against pure coin flips: even the best of 155 IDs would get that far only about 0.6 % of
+  the time. His "<1 %" holds.
+- Allowing for it mostly calling down (17 up, 60 down), its timing alone is rare (p ≈ 0.0014). But it
+  was picked as the best of 155, which makes it roughly 1 in 5. Promising, not proven.
+- The page qubic.church/bpp9000/research loads its data in the browser; without JavaScript it shows
+  only the method ("Compare with luck", "Write it down, then wait … only the hours after it count").
+
+**Correction posted:** QubicChurch is right. The ID also gets its "up" calls right, so it isn't
+"always down", and as far as we can see it doesn't use the extra minutes. Whether it is skill or a
+lucky streak, the coming days will show.
+
+### Why this ID never made a call on our page
+
+neener asked (19:30) why the ID never became a candidate for our calls, with the call time unchanged
+(55 minutes before the hour). Our first answer, that the page picks "by score, not by hit rate", was
+**badly worded**; neener had understood the conversation with CFB (section 1) correctly.
+
+What is right, and was posted (20:21):
+
+1. We can rebuild only a few networks (`QDR_COLONY_LINES` = 4 lineages). The score decides which:
+   `store.best_ant_solutions_per_identity`, sorted by the lowest error.
+2. Among the rebuilt networks, the one that hit best over the last 48 hours makes the call
+   (section 3).
+
+PZCS was never among the rebuilt lineages, so its hit rate was never compared with ours.
+
+**Open (decision pending):** taking the official answers as additional candidates. They would have
+to be read before our call time and judged only on our own states stored before each hour. That
+cannot be done backwards; the record starts with the release. Until then section 12 applies: nothing
+from the official count flows into our calls.
+
+### The test afterwards
+
+PZCS's answers for hours **40736–40823** (88 hours: 22 up, 66 down) were read and stored on 5 Dec
+around 18:35 UTC, before the first of these hours began. The last of them is the last call hour of
+epoch 242; the evaluation is on **9 Dec from about 13:05 German time** (12:05 UTC), result on
+Discord, with "always down" on the same hours beside it. It is the test qubic.church describes too:
+write it down, then wait.
+
+---
+
+## 14. Core v1.316.0, epoch 243: deadline before the hour, candidates, 24-hour leader (v0.19.0, 2026-12-08)
+
+**Occasion:** on 6 Dec 2026 Come-from-Beyond wrote on Discord (20:19), tagging QubicChurch, AndyQus
+and Pomm3sgab3l:
+
+> Next epoch we are improving our approach:
+> 1. Predictions will be accepted only not later than 60 min before the predicted result (51 min now).
+> 2. Instead of ensemble we will be taking most accurate model (based on last 24 hours).
+> 3. Candidates will be used too, now they are ignored.
+
+**What is in the core (checked in the code, `develop` on 8 Dec, version v1.316.0, epoch 243 from tick
+93210000, starting 9 Dec 12:00 UTC):**
+
+| | Epoch 242 (v1.315.0) | Epoch 243 (v1.316.0) | Source |
+|---|---|---|---|
+| Deadline for hour H | 3060 s before H ends (H−1:09) | 3600 s, strictly before: H−1:00 minus 1 ms at the latest | PR #1101 |
+| Threshold to answer/qualify | at most 3504 errors | 8760, the whole frame: every accepted solution | PR #1101 |
+| Who qualifies | computors and candidates | unchanged; the core ranks the two groups on their own | doc 2.4a |
+| New command 22 (score ranking with prediction) | – | node operators only (signed) | PR #1094 |
+| Messages 82–85 | – | layout unchanged | |
+
+CFB's point 1 is in the core. The whole move from H−1:00 to H:00 lies after the deadline, so the
+official answers are real forecasts. Point 3 fits the new threshold: every accepted solution
+qualifies, candidates' too. **Point 2 is not in the core**, neither in v1.316.0 nor in an open branch.
+The core does not compute "the most accurate model of the last 24 hours" itself.
+
+Also in v1.316.0, without effect for us: a new revenue computation (PR #1102) that runs in shadow mode
+only; the payout stays the same.
+
+**What the page changes (v0.19.0):**
+
+- **Deadline:** our code takes the deadline from the node's reply (message 83), not from a fixed
+  number. New: with a deadline before H−1 is stored (~H−1:05), the ranking at H's close counts only
+  the hours up to H−2 (`prediction.known_before`). The reader follows the node's deadline and reads
+  shortly after X:00 instead of X:09.
+- **Candidates:** besides the 676 computors the worker reads message 84 for every other identity that
+  published a solution in the epoch (from the ANT_SOLU logs), best score first, at most
+  `QDR_PREDICTION_CANDIDATES` (2000). Stored with `computor` = 0. The computor vote and the official
+  #1 stay with the computors, like the core's ranking.
+- **24-hour leader (our reading of point 2):** for each hour H the identity, computor or candidate,
+  with the most correct hours over the last 24 counted hours known when H closed. It must have been
+  counted for all 24, and no answer counts as wrong, as in the core. Ties go to the accuracy over the
+  whole phase, then more counted hours, then the solution's tick. Its answer for H is the 24-hour
+  leader's call. The page shows it beside the vote and the #1, with its own rate and compared with our
+  calls on the same hours.
+- **Texts:** the page and the docs no longer state the deadline as a fixed "9 minutes into the hour".
+
+**Open:** how exactly Qubic implements point 2 (minimum hours, ties, where the prediction is
+published) we do not know. Once it is known, we adjust our rule or take the numbers from there. Our
+test from section 13 (epoch 242) gave 55.6 % for "follow the best of the last 24 hours" against 63.5 %
+for 48 hours, then still with the H−1:09 deadline and on only 63 hours. That is a tendency, not proof.
+
+**Schedule for the switch:** on 9 Dec from about 10:00 German time, check that the released v1.316.0
+matches this state, then release before 13:00 (start of epoch 243).
