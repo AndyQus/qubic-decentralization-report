@@ -66,3 +66,6 @@ scripts/live_*.png
 # etwas anderes — die liegen unter dashboard/assets/ und gehören ins Repo, weil
 # das Laufzeit-Image sie nicht erzeugen kann (kein Pillow, kein SVG-Renderer).
 scripts/brand_*.png
+
+# Private notes, never published.
+_private/
