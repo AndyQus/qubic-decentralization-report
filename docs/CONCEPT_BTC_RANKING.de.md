@@ -686,3 +686,17 @@ ist und ob es alle 24 beantwortet haben muss, und wer bei Gleichstand gewinnt. C
 
 Umgesetzt wie oben beschrieben: Ausgelassen heißt falsch, statt die Identität auszuschließen;
 Gleichstand über ein längeres Fenster. Offen bleibt Frage 1; die Antwort kommt von den Core-Entwicklern.
+
+**Nachtrag 2026-12-08 (21:36): Frage 1.** Wir fragten die Core-Entwickler im Kanal #price-discussion, wo
+diese Vorhersage berechnet wird und ob sie veröffentlicht wird. CFB antwortete:
+
+> Core sorts ANNs according accuracy during whole epoch, 24 hours are included into that period, so
+> maybe core code may be used.
+
+Der Core rechnet also keine eigene 24-Stunden-Wertung. Er sortiert nach der Trefferquote über die ganze
+Epoche, das ist die offizielle Rangliste (Abschnitt 12). Die 24-Stunden-Wertung lässt sich aus seinen
+Antworten berechnen. Genau das tut diese Seite; keine Code-Änderung.
+
+**Prüfung am 2026-12-09:** v1.316.0 ist um 08:59 UTC erschienen. Frist (3600 s), Schwelle (8760),
+50 Treffer, Epoche 243 und Tick 93210000 entsprechen dem Stand vom 8. Dez.; seitdem kamen nur QBay und
+die Einnahmen im Schattenmodus dazu.

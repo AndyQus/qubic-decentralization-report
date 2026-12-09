@@ -664,3 +664,17 @@ and whether it must have answered all 24, and who wins a tie. CFB:
 
 Built as described above: skipped means wrong, instead of leaving the identity out; a tie goes to a
 longer window. Question 1 stays open; the answer has to come from the core developers.
+
+**Addendum 2026-12-08 (21:36): question 1.** We asked the core developers in #price-discussion where
+this prediction is computed and whether it is published. CFB answered:
+
+> Core sorts ANNs according accuracy during whole epoch, 24 hours are included into that period, so
+> maybe core code may be used.
+
+So the core computes no separate 24-hour ranking. It sorts by the accuracy over the whole epoch, which
+is the official ranking (section 12). The 24-hour ranking can be computed from its answers. That is
+what this page does; no code change.
+
+**Check on 2026-12-09:** v1.316.0 was released at 08:59 UTC. Deadline (3600 s), threshold (8760), 50
+correct, epoch 243 and tick 93210000 match the state of 8 Dec; since then only QBay and the revenue in
+shadow mode were added.

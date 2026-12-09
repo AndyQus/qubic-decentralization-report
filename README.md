@@ -527,6 +527,7 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-05 | QubicChurch | The official #1 does not use the extra 9 minutes and also gets its "up" calls right | Checked: its up calls are right (12 of 17), and as far as we can see its answers were set in advance. Our earlier statement was corrected in public; its next 88 answers were stored for a test | – |
 | 2026-12-06 | Come-from-Beyond | Epoch 243: answers 60 minutes before the result; the most accurate model of the last 24 hours instead of an ensemble; candidates included | The page follows the new deadline, reads candidates too, and shows the 24-hour leader beside the vote and the official #1 (our reading; the core does not compute it) | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | Answered our questions on the 24-hour rule: ask the core devs where it is computed; a skipped prediction counts as wrong; a tie is decided by checking 25 hours, then 26, 27 … | Built into the 24-hour leader as he said. Where Qubic computes or publishes it is still open | v0.19.0 |
+| 2026-12-08 | Come-from-Beyond | On our question to the core developers: the core sorts the networks by accuracy over the whole epoch; the last 24 hours are part of it, so the core's code can be used | So there is no separate 24-hour prediction to read. This page computes it from the core's own answers, as before; no code change | – |
 
 ### Deutsch
 
@@ -539,6 +540,7 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-05 | QubicChurch | Die offizielle Nr. 1 nutzt die zusätzlichen 9 Minuten nicht und trifft auch bei „rauf“ | Geprüft: Ihre Up-Tipps stimmen (12 von 17), und soweit wir sehen, standen ihre Antworten im Voraus fest. Unsere frühere Aussage wurde öffentlich korrigiert; ihre nächsten 88 Antworten wurden für einen Test gespeichert | – |
 | 2026-12-06 | Come-from-Beyond | Epoche 243: Antworten 60 Minuten vor dem Ergebnis; das genaueste Modell der letzten 24 Stunden statt eines Ensembles; Kandidaten eingeschlossen | Die Seite folgt der neuen Frist, liest auch Kandidaten und zeigt den 24-Stunden-Besten neben der Abstimmung und der offiziellen Nr. 1 (unsere Umsetzung; der Core berechnet das nicht selbst) | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | Beantwortete unsere Fragen zur 24-Stunden-Regel: wo sie berechnet wird, wissen die Core-Entwickler; eine ausgelassene Vorhersage zählt als falsch; bei Gleichstand 25 Stunden prüfen, dann 26, 27 … | So in den 24-Stunden-Besten eingebaut. Wo Qubic ihn berechnet oder veröffentlicht, ist noch offen | v0.19.0 |
+| 2026-12-08 | Come-from-Beyond | Zu unserer Frage an die Core-Entwickler: Der Core sortiert die Netze nach Trefferquote über die ganze Epoche; die letzten 24 Stunden sind darin enthalten, also kann man den Code des Cores nutzen | Eine eigene 24-Stunden-Vorhersage zum Auslesen gibt es also nicht. Diese Seite berechnet sie wie bisher aus den Antworten des Cores; keine Code-Änderung | – |
 
 ## Status
 

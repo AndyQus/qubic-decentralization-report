@@ -2347,7 +2347,12 @@ body { background: var(--bg); }
       en: ["Answered our questions on the 24-hour rule: ask the core devs where it is computed; a skipped prediction counts as wrong; a tie is decided by checking 25 hours, then 26, 27 …",
            "Built into the 24-hour leader as he said. Where Qubic computes or publishes it is still open."],
       de: ["Beantwortete unsere Fragen zur 24-Stunden-Regel: wo sie berechnet wird, wissen die Core-Entwickler; eine ausgelassene Vorhersage zählt als falsch; bei Gleichstand 25 Stunden prüfen, dann 26, 27 …",
-           "So in den 24-Stunden-Besten eingebaut. Wo Qubic ihn berechnet oder veröffentlicht, ist noch offen."] }
+           "So in den 24-Stunden-Besten eingebaut. Wo Qubic ihn berechnet oder veröffentlicht, ist noch offen."] },
+    { d: "2026-12-08", who: "Come-from-Beyond", v: "",
+      en: ["On our question to the core developers: the core sorts the networks by accuracy over the whole epoch; the last 24 hours are part of it, so the core's code can be used.",
+           "So there is no separate 24-hour prediction to read. This page computes it from the core's own answers, as before; no code change."],
+      de: ["Zu unserer Frage an die Core-Entwickler: Der Core sortiert die Netze nach Trefferquote über die ganze Epoche; die letzten 24 Stunden sind darin enthalten, also kann man den Code des Cores nutzen.",
+           "Eine eigene 24-Stunden-Vorhersage zum Auslesen gibt es also nicht. Diese Seite berechnet sie wie bisher aus den Antworten des Cores; keine Code-Änderung."] }
   ];
   function renderChanges() {
     var box = $("ch-list");
