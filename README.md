@@ -529,6 +529,7 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-08 | Come-from-Beyond | Answered our questions on the 24-hour rule: ask the core devs where it is computed; a skipped prediction counts as wrong; a tie is decided by checking 25 hours, then 26, 27 … | Built into the 24-hour leader as he said. Where Qubic computes or publishes it is still open | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | On our question to the core developers: the core sorts the networks by accuracy over the whole epoch; the last 24 hours are part of it, so the core's code can be used | So there is no separate 24-hour prediction to read. This page computes it from the core's own answers, as before; no code change | – |
 | 2026-12-09 | Come-from-Beyond | Networks are retrained, so do not show accuracy over the whole epoch; take only the last 100 candles (hours) | A panel of its own, "The last 100 hours": the 10 best identities, computors and candidates, over the last 100 counted hours. Everything else on the page stays as it was | v0.20.0 |
+| 2026-12-09 | Come-from-Beyond | Asked whether the prediction can then be used only from Sunday to Wednesday: "Yes, because we reset models. But after IPO it will be deployed for permanent retraining." IPO date asked: "14th April" | Noted: the models start anew every epoch (Wednesday), and the 100-hour window is full from about Sunday. To be checked again after the IPO; no code change | – |
 
 ### Deutsch
 
@@ -543,6 +544,7 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-08 | Come-from-Beyond | Beantwortete unsere Fragen zur 24-Stunden-Regel: wo sie berechnet wird, wissen die Core-Entwickler; eine ausgelassene Vorhersage zählt als falsch; bei Gleichstand 25 Stunden prüfen, dann 26, 27 … | So in den 24-Stunden-Besten eingebaut. Wo Qubic ihn berechnet oder veröffentlicht, ist noch offen | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | Zu unserer Frage an die Core-Entwickler: Der Core sortiert die Netze nach Trefferquote über die ganze Epoche; die letzten 24 Stunden sind darin enthalten, also kann man den Code des Cores nutzen | Eine eigene 24-Stunden-Vorhersage zum Auslesen gibt es also nicht. Diese Seite berechnet sie wie bisher aus den Antworten des Cores; keine Code-Änderung | – |
 | 2026-12-09 | Come-from-Beyond | Die Netze werden neu trainiert, deshalb keine Trefferquote über die ganze Epoche zeigen; nur die letzten 100 Kerzen (Stunden) nehmen | Ein eigenes Panel „Die letzten 100 Stunden“: die 10 besten Identitäten, Computors und Kandidaten, über die letzten 100 gezählten Stunden. Alles andere auf der Seite bleibt, wie es war | v0.20.0 |
+| 2026-12-09 | Come-from-Beyond | Auf die Frage, ob man die Vorhersage dann nur von Sonntag bis Mittwoch nutzen kann: „Yes, because we reset models. But after IPO it will be deployed for permanent retraining.“ Auf die Frage nach dem IPO: „14th April“ | Vermerkt: Die Modelle beginnen jede Epoche (Mittwoch) neu, das 100-Stunden-Fenster ist ab etwa Sonntag voll. Nach dem IPO erneut prüfen; keine Code-Änderung | – |
 
 ## Status
 

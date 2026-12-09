@@ -729,3 +729,12 @@ die offizielle Zählung (`qdr/prediction.py`, `last_window`; API `/v1/btc` → `
 **Was bewusst nicht geändert wurde:** unsere Tipps, die Trefferquoten-Regel (48 Stunden), die offizielle
 Zählung, der 24-Stunden-Beste und die Treffertabelle bleiben, wie sie waren. Das Panel zeigt nur an; es
 fließt nirgends ein.
+
+**Nachtrag 2026-12-09 (20:48–20:49): Neustart jede Epoche.** Im selben Gespräch kam die Frage „so
+basically, even if it works, in the future we can trade "only" from sunday to wednesday?“. CFB antwortete:
+
+> Yes, because we reset models. But after IPO it will be deployed for permanent retraining
+
+Auf die Frage nach dem IPO-Termin: „14th April“. Eine Epoche beginnt am Mittwoch mit neuen Modellen;
+100 Stunden später, etwa am Sonntag, ist das Fenster des Panels voll. Nach dem IPO prüfen, ob das Fenster
+noch nötig ist. Keine Code-Änderung.

@@ -706,3 +706,12 @@ whose deadline has passed. It is computed from the same stored core answers as t
 
 **What was deliberately not changed:** our calls, the accuracy rule (48 hours), the official count,
 the 24-hour leader and the hit table stay as they were. The panel only shows; it feeds nothing else.
+
+**Addendum 2026-12-09 (20:48–20:49): reset every epoch.** In the same thread, asked "so basically, even
+if it works, in the future we can trade "only" from sunday to wednesday?", CFB answered:
+
+> Yes, because we reset models. But after IPO it will be deployed for permanent retraining
+
+Asked for the date of the IPO: "14th April". An epoch begins on Wednesday with new models; 100 hours
+later, about Sunday, the panel's window is full. After the IPO, check whether the window is still
+needed. No code change.
