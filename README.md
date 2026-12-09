@@ -514,7 +514,7 @@ gap in the curve is a gap in the measurement, and is shown as one.
 
 What people asked for in the Qubic community (Discord), and what came of it, oldest first. The same
 list is at the bottom of the BTC page, in both languages. The reasons, with the quotes, are in
-`docs/CONCEPT_BTC_RANKING.md` / `.de.md` (sections 1, 12, 13 and 14).
+`docs/CONCEPT_BTC_RANKING.md` / `.de.md` (sections 1, 12, 13, 14 and 15).
 
 ### English
 
@@ -528,6 +528,7 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-06 | Come-from-Beyond | Epoch 243: answers 60 minutes before the result; the most accurate model of the last 24 hours instead of an ensemble; candidates included | The page follows the new deadline, reads candidates too, and shows the 24-hour leader beside the vote and the official #1 (our reading; the core does not compute it) | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | Answered our questions on the 24-hour rule: ask the core devs where it is computed; a skipped prediction counts as wrong; a tie is decided by checking 25 hours, then 26, 27 … | Built into the 24-hour leader as he said. Where Qubic computes or publishes it is still open | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | On our question to the core developers: the core sorts the networks by accuracy over the whole epoch; the last 24 hours are part of it, so the core's code can be used | So there is no separate 24-hour prediction to read. This page computes it from the core's own answers, as before; no code change | – |
+| 2026-12-09 | Come-from-Beyond | Networks are retrained, so do not show accuracy over the whole epoch; take only the last 100 candles (hours) | A panel of its own, "The last 100 hours": the 10 best identities, computors and candidates, over the last 100 counted hours. Everything else on the page stays as it was | v0.20.0 |
 
 ### Deutsch
 
@@ -541,6 +542,7 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-06 | Come-from-Beyond | Epoche 243: Antworten 60 Minuten vor dem Ergebnis; das genaueste Modell der letzten 24 Stunden statt eines Ensembles; Kandidaten eingeschlossen | Die Seite folgt der neuen Frist, liest auch Kandidaten und zeigt den 24-Stunden-Besten neben der Abstimmung und der offiziellen Nr. 1 (unsere Umsetzung; der Core berechnet das nicht selbst) | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | Beantwortete unsere Fragen zur 24-Stunden-Regel: wo sie berechnet wird, wissen die Core-Entwickler; eine ausgelassene Vorhersage zählt als falsch; bei Gleichstand 25 Stunden prüfen, dann 26, 27 … | So in den 24-Stunden-Besten eingebaut. Wo Qubic ihn berechnet oder veröffentlicht, ist noch offen | v0.19.0 |
 | 2026-12-08 | Come-from-Beyond | Zu unserer Frage an die Core-Entwickler: Der Core sortiert die Netze nach Trefferquote über die ganze Epoche; die letzten 24 Stunden sind darin enthalten, also kann man den Code des Cores nutzen | Eine eigene 24-Stunden-Vorhersage zum Auslesen gibt es also nicht. Diese Seite berechnet sie wie bisher aus den Antworten des Cores; keine Code-Änderung | – |
+| 2026-12-09 | Come-from-Beyond | Die Netze werden neu trainiert, deshalb keine Trefferquote über die ganze Epoche zeigen; nur die letzten 100 Kerzen (Stunden) nehmen | Ein eigenes Panel „Die letzten 100 Stunden“: die 10 besten Identitäten, Computors und Kandidaten, über die letzten 100 gezählten Stunden. Alles andere auf der Seite bleibt, wie es war | v0.20.0 |
 
 ## Status
 

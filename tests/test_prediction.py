@@ -324,3 +324,50 @@ def test_read_asks_computors_and_candidates(monkeypatch, tmp_path):
     assert got["candidates"] == 1 and got["deadline_s"] == DL316
     flags = {r["pubkey"]: r["computor"] for r in store.prediction_identities(243)}
     assert flags == {comp_pk: 1, cand_pk: 0}
+
+
+def test_last_window_ranks_the_last_100_hours_candidates_included():
+    """CFB 2026-12-09: networks are retrained, so only the last 100 candles."""
+    hours = list(range(FIRST, FIRST + 120))
+    tg = targets({x: 1 for x in hours})
+    counted = prediction._counted(tg)
+    old, win = hours[:20], hours[20:]
+    # comp: perfect in the first 20 hours, then 60 of 100 -> whole epoch would favour it
+    comp = row("c" * 64, answers({**{x: 1 for x in old}, **{x: 1 for x in win[:60]}, **{x: 0 for x in win[60:]}}),
+               tick=5)
+    # cand: wrong at first, 80 of the last 100
+    cand = dict(row("d" * 64, answers({**{x: 0 for x in old}, **{x: 1 for x in win[:80]}, **{x: 0 for x in win[80:]}}),
+                    tick=9), computor=0)
+    # newb: always right, but took part only from win[50]: 50 skipped hours are wrong
+    newb = row("e" * 64, answers({x: 1 for x in hours}), first=win[50], tick=1)
+    rows = [comp, cand, newb]
+    ctrs = {r["pubkey"]: prediction.Counters(r, tg, counted) for r in rows}
+    L = prediction.last_window(rows, ctrs, counted)
+    assert L["hours"] == 100 and L["window_h"] == 100
+    assert L["from_at"] == antask.hour_at(win[0]) - 3600 and L["to_at"] == antask.hour_at(win[-1])
+    got = [(r["identity"][0], r["correct"], r["hours"], r["computor"]) for r in L["ranking"]]
+    assert got == [("D", 80, 100, False), ("C", 60, 100, True), ("E", 50, 100, True)]
+    assert L["ranking"][0]["rate"] == 0.8
+    # fewer hours than the window: all of them, and the count says so
+    L = prediction.last_window(rows, ctrs, counted[:30])
+    assert L["hours"] == 30 and L["ranking"][0]["identity"].startswith("C") and L["ranking"][0]["correct"] == 30
+    # a tie: the lower solution tick first
+    L = prediction.last_window([comp, newb], ctrs, counted[-50:])
+    assert [r["identity"][0] for r in L["ranking"]] == ["E", "C"]
+    # nothing closed yet
+    assert prediction.last_window(rows, ctrs, [])["ranking"] == []
+
+
+def test_view_carries_the_last_100_hours(tmp_path):
+    store = Store(str(tmp_path / "q.db"))
+    hours = list(range(FIRST, FIRST + 4))
+    store.put_btc_hours(242, [{"hour": h, "up": 1, "live": True} for h in hours], 0)
+    read_at = antask.hour_at(FIRST + 4)
+    phase = {"phase": "prediction", "first_hour": FIRST, "deadline_s": DL}
+    rows = [row("a" * 64, answers({h: 1 for h in hours}), hours=4, correct=4),
+            row("b" * 64, answers({h: 0 for h in hours}), hours=4, correct=0)]
+    store.put_prediction_read(242, phase, rows, 676, 676, read_at)
+    v = prediction.view(store, store.btc_hours(epoch=242), {}, running_hour=FIRST + 5, now=read_at + 60)
+    L = v["last100"]
+    assert L["hours"] == 4 and L["window_h"] == 100
+    assert [(r["correct"], r["hours"]) for r in L["ranking"]] == [(4, 4), (0, 4)]

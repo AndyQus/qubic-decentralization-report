@@ -678,3 +678,31 @@ what this page does; no code change.
 **Check on 2026-12-09:** v1.316.0 was released at 08:59 UTC. Deadline (3600 s), threshold (8760), 50
 correct, epoch 243 and tick 93210000 match the state of 8 Dec; since then only QBay and the revenue in
 shadow mode were added.
+
+## 15. The last 100 hours (v0.20.0, 2026-12-09)
+
+**The note (Discord, 2026-12-09, 20:44, Come-from-Beyond, to AndyQus, Pomm3sgab3l and QubicChurch):**
+
+> ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100
+> candles should be taken
+
+One candle is one hour of the BTC price. During an epoch the identities keep publishing new solutions,
+and each new one replaces the network that answers. A hit rate over the whole epoch therefore mixes
+old and new networks.
+
+**What was checked:** qubic/core has no commit after v1.316.0 (2026-12-08). The core still ranks by
+the accuracy over the whole epoch (section 14, addendum 21:36). The note is about what pages show, not
+about the official count.
+
+**What was built:** a panel of its own, "The last 100 hours", below the official count. It lists the
+10 best identities, computors and candidates, by their correct hours among the last 100 counted hours
+whose deadline has passed. It is computed from the same stored core answers as the official count
+(`qdr/prediction.py`, `last_window`; API `/v1/btc` → `official.last100`). The rules:
+
+- a skipped hour, with no answer or before the identity took part, counts as wrong (CFB, 2026-12-08),
+  so every identity is measured on the same hours;
+- on a tie, the lower solution tick comes first;
+- before 100 hours are counted, all counted hours so far are used, and the panel says "x of 100".
+
+**What was deliberately not changed:** our calls, the accuracy rule (48 hours), the official count,
+the 24-hour leader and the hit table stay as they were. The panel only shows; it feeds nothing else.

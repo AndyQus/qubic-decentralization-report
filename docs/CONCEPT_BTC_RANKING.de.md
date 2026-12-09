@@ -700,3 +700,32 @@ Antworten berechnen. Genau das tut diese Seite; keine Code-Änderung.
 **Prüfung am 2026-12-09:** v1.316.0 ist um 08:59 UTC erschienen. Frist (3600 s), Schwelle (8760),
 50 Treffer, Epoche 243 und Tick 93210000 entsprechen dem Stand vom 8. Dez.; seitdem kamen nur QBay und
 die Einnahmen im Schattenmodus dazu.
+
+## 15. Die letzten 100 Stunden (v0.20.0, 2026-12-09)
+
+**Der Hinweis (Discord, 2026-12-09, 20:44, Come-from-Beyond, an AndyQus, Pomm3sgab3l und QubicChurch):**
+
+> ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100
+> candles should be taken
+
+Eine Kerze ist eine Stunde des BTC-Kurses. Während einer Epoche veröffentlichen die Identitäten immer
+neue Lösungen, und jede neue ersetzt das Netz, das antwortet. Eine Trefferquote über die ganze Epoche
+mischt deshalb alte und neue Netze.
+
+**Was geprüft wurde:** qubic/core hat nach v1.316.0 (2026-12-08) keinen neuen Commit. Der Core sortiert
+weiter nach der Trefferquote über die ganze Epoche (Abschnitt 14, Nachtrag 21:36). Der Hinweis betrifft
+also die Anzeige der Seiten, nicht die offizielle Zählung.
+
+**Was gebaut wurde:** ein eigenes Panel „Die letzten 100 Stunden“ unter der offiziellen Zählung. Es
+zeigt die 10 besten Identitäten, Computors und Kandidaten, nach ihren Treffern in den letzten 100
+gezählten Stunden, deren Frist vorbei ist. Berechnet aus denselben gespeicherten Antworten des Cores wie
+die offizielle Zählung (`qdr/prediction.py`, `last_window`; API `/v1/btc` → `official.last100`). Die Regeln:
+
+- eine ausgelassene Stunde, ohne Antwort oder vor der Teilnahme, zählt als falsch (CFB, 2026-12-08),
+  so wird jede Identität auf denselben Stunden gemessen;
+- bei Gleichstand steht die kleinere Lösungs-Tick-Nummer vorn;
+- solange noch keine 100 Stunden gezählt sind, zählen alle bisherigen, und das Panel zeigt „x von 100“.
+
+**Was bewusst nicht geändert wurde:** unsere Tipps, die Trefferquoten-Regel (48 Stunden), die offizielle
+Zählung, der 24-Stunden-Beste und die Treffertabelle bleiben, wie sie waren. Das Panel zeigt nur an; es
+fließt nirgends ein.

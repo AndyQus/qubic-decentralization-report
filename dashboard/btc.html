@@ -452,7 +452,7 @@ body { background: var(--bg); }
 .slot .txt.co-line .up { color: var(--hit); } .slot .txt.co-line .down { color: var(--miss); }
 #co-sum b { color: var(--text); font-family: var(--mono); }
 #co-sum .ov-chip.key { border-color: var(--accent); }
-#co-cmp, #co-rank { margin-top: 14px; }
+#co-cmp, #co-rank, #l100-box { margin-top: 14px; }
 .co-ah { display: inline-flex; gap: 6px; }
 .co-ah .bd-g { display: inline-grid; }
 .co-ah .bd-g.final { border-style: solid; border-color: var(--text); }
@@ -717,6 +717,14 @@ body { background: var(--bg); }
     <p class="note" id="co-note"></p>
   </section>
 
+  <!-- ── The last 100 hours: a panel of its own (CFB, 2026-12-09) ──────── -->
+  <section class="card" id="l100-card">
+    <h2 data-i18n="lhTitle">The last 100 hours</h2>
+    <p class="desc" data-i18n="lhDesc">The networks are retrained during an epoch, so a hit rate over the whole epoch mixes old and new networks. Here only the last 100 counted hours count. Computors and candidates, best first.</p>
+    <div id="l100-box"><div class="skel head"></div><div class="skel"></div><div class="skel"></div></div>
+    <p class="note" id="l100-note"></p>
+  </section>
+
   <!-- ── The tape ─────────────────────────────────────────────────────── -->
   <section class="card">
     <h2 data-i18n="tapeTitle">Hour by hour</h2>
@@ -878,7 +886,7 @@ body { background: var(--bg); }
       bdIdTip: "{id}\nBest network: tick {tick} · {err} errors over the year frame\nOpens the identity in the Qubic explorer",
       bdEmpty: "No computor has a record yet: a network needs hours it could not have known — the first ones after it was mined.",
       bdNote: "Looking back, single networks reach over 70 % — but a short record says little about the next hours: whoever was best over {w} hours often is not afterwards (regression to the mean). That is why the range matters more than the dot, and why the actual calls are shown beside it. This page rebuilds {n} lineages at a time and moves on through the identities over the epoch, so more computors gather here — but not all 676; the network's own count covers every computor and is shown below.",
-      chTitle: "Changes on request", chDesc: "What people asked for in the Qubic community, and what came of it — oldest first. The reasons are in the concept (sections 1, 12, 13 and 14).",
+      chTitle: "Changes on request", chDesc: "What people asked for in the Qubic community, and what came of it — oldest first. The reasons are in the concept (sections 1, 12, 13, 14 and 15).",
       coTitle: "The official count (core)",
       coDesc: "Since v1.314.0 the network counts predictions itself, for every computor and, since v1.316.0 (epoch 243), every candidate. Since epoch 243 an answer must be in before its hour begins; until epoch 242 it could still come 9 minutes after, when the price at the start was already on-chain. This page's own calls are fixed earlier still, about 55 minutes before the hour begins. Both are shown, so you can compare them.",
       coLine: "core ▲{u} ▼{d} of {n}", coLineLead: "#1 {c}", coLineL24: "24 h {c}", coFinal: "final", coOpen: "open until {t}",
@@ -896,6 +904,13 @@ body { background: var(--bg); }
       coQual: "{q} qualified ({c} candidates) · {a} answered", coQualTip: "Identities that have qualified for the prediction — computors and candidates (miners without a computor seat). From epoch 243 any accepted solution qualifies; in epoch 242 it needed at most 3504 errors. And how many of the identities asked the node answered for at the last read.",
       coCmpTitle: "Ours and the core's, on the same hours",
       coRowOurs: "This page (before the hour) · {n} h", coRowVote: "Computor vote (core deadline)", coRowLead: "Official #1 (core deadline)",
+      lhTitle: "The last 100 hours",
+      lhDesc: "The networks are retrained during an epoch, so a hit rate over the whole epoch mixes old and new networks. Here only the last 100 counted hours count. Computors and candidates, best first.",
+      lhRange: "{n} of {w} hours so far · {a} – {b}",
+      lhRangeFull: "Last {w} hours · {a} – {b}",
+      lhHId: "Identity", lhHType: "Type", lhComp: "Computor", lhCand: "Candidate",
+      lhEmpty: "No counted hours yet this epoch.",
+      lhNote: "Advice from Come-from-Beyond (9 Dec 2026): \"ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100 candles should be taken.\" One candle is one hour. Counted from the core's own answers: an hour without an answer, or before an identity took part, counts as wrong; on a tie, the earlier solution comes first. This panel only shows; it changes nothing in the calls or the other panels.",
       coRankTitle: "The core's computor ranking now", coHCorrect: "Correct / counted", coHAcc: "Accuracy",
       coRanked: "ranked", coRankedTip: "Ranked by accuracy: {m} correct hours reached. The rest are listed by accuracy here; the core orders them by training score.",
       coAhFinal: "{h} · answered {c} — final (deadline passed)", coAhOpen: "{h} · answers {c} for now — open until the deadline",
@@ -1031,7 +1046,7 @@ body { background: var(--bg); }
       bdIdTip: "{id}\nBestes Netz: Tick {tick} · {err} Fehler über den Jahresrahmen\nÖffnet die Identität im Qubic-Explorer",
       bdEmpty: "Noch hat kein Computor eine Bilanz: ein Netz braucht Stunden, die es nicht kennen konnte — die ersten nach seinem Mining.",
       bdNote: "Im Rückblick kommen einzelne Netze auf über 70 % — aber eine kurze Bilanz sagt wenig über die nächsten Stunden: wer über {w} Stunden der Beste war, ist es danach oft nicht mehr (Regression zur Mitte). Deshalb zählt die Spanne mehr als der Punkt, und deshalb stehen die tatsächlichen Tipps daneben. Diese Seite baut gleichzeitig {n} Linien nach und wechselt im Lauf der Epoche zwischen den Identitäten, so kommen hier mehr Computoren zusammen — aber nicht alle 676; die offizielle Zählung des Netzwerks umfasst jeden Computor und steht weiter unten.",
-      chTitle: "Änderungen auf Anfrage", chDesc: "Was in der Qubic-Community gewünscht wurde und was daraus wurde — die älteste zuerst. Die Gründe stehen im Konzept (Abschnitte 1, 12, 13 und 14).",
+      chTitle: "Änderungen auf Anfrage", chDesc: "Was in der Qubic-Community gewünscht wurde und was daraus wurde — die älteste zuerst. Die Gründe stehen im Konzept (Abschnitte 1, 12, 13, 14 und 15).",
       coTitle: "Die offizielle Zählung (Core)",
       coDesc: "Seit v1.314.0 zählt das Netzwerk die Vorhersagen selbst, für jeden Computor und seit v1.316.0 (Epoche 243) auch für jeden Kandidaten. Seit Epoche 243 muss eine Antwort stehen, bevor ihre Stunde beginnt; bis Epoche 242 ging das noch 9 Minuten danach, als der Preis zu ihrem Start schon on-chain stand. Die Tipps dieser Seite stehen noch früher fest, rund 55 Minuten vor Beginn der Stunde. Beides steht hier, damit du es vergleichen kannst.",
       coLine: "Core ▲{u} ▼{d} von {n}", coLineLead: "Nr. 1 {c}", coLineL24: "24 Std. {c}", coFinal: "endgültig", coOpen: "offen bis {t}",
@@ -1049,6 +1064,13 @@ body { background: var(--bg); }
       coQual: "{q} qualifiziert ({c} Kandidaten) · {a} geantwortet", coQualTip: "Identitäten, die sich für die Vorhersage qualifiziert haben — Computoren und Kandidaten (Miner ohne Computor-Platz). Ab Epoche 243 qualifiziert jede angenommene Lösung; in Epoche 242 brauchte es höchstens 3504 Fehler. Dazu, für wie viele der gefragten Identitäten die Node beim letzten Lesen geantwortet hat.",
       coCmpTitle: "Unsere und die des Cores, auf denselben Stunden",
       coRowOurs: "Diese Seite (vor der Stunde) · {n} Std.", coRowVote: "Computor-Abstimmung (Frist des Cores)", coRowLead: "Offizielle Nr. 1 (Frist des Cores)",
+      lhTitle: "Die letzten 100 Stunden",
+      lhDesc: "Die Netze werden während einer Epoche neu trainiert, deshalb mischt eine Trefferquote über die ganze Epoche alte und neue Netze. Hier zählen nur die letzten 100 gezählten Stunden. Computors und Kandidaten, die besten zuerst.",
+      lhRange: "{n} von {w} Stunden bisher · {a} – {b}",
+      lhRangeFull: "Letzte {w} Stunden · {a} – {b}",
+      lhHId: "Identität", lhHType: "Art", lhComp: "Computor", lhCand: "Kandidat",
+      lhEmpty: "In dieser Epoche gibt es noch keine gezählten Stunden.",
+      lhNote: "Hinweis von Come-from-Beyond (9.12.2026): „ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100 candles should be taken.“ Eine Kerze ist eine Stunde. Gezählt aus den eigenen Antworten des Cores: Eine Stunde ohne Antwort oder vor der Teilnahme zählt als falsch; bei Gleichstand steht die frühere Lösung vorn. Dieses Panel zeigt nur an; an den Tipps und den anderen Panels ändert es nichts.",
       coRankTitle: "Die Computor-Rangliste des Cores jetzt", coHCorrect: "Getroffen / gezählt", coHAcc: "Trefferquote",
       coRanked: "gerankt", coRankedTip: "Nach Trefferquote gerankt: {m} getroffene Stunden erreicht. Die übrigen stehen hier nach Trefferquote; der Core ordnet sie nach dem Trainings-Score.",
       coAhFinal: "{h} · geantwortet {c} — endgültig (Frist vorbei)", coAhOpen: "{h} · antwortet vorerst {c} — offen bis zur Frist",
@@ -1588,7 +1610,7 @@ body { background: var(--bg); }
     renderStatus();
     if (!D) return;
     setLoading(false);
-    renderKpis(); renderNext(); renderDay(); renderBoard(); renderCore(); renderTape(); renderRecord(); renderHits();
+    renderKpis(); renderNext(); renderDay(); renderBoard(); renderCore(); renderLast100(); renderTape(); renderRecord(); renderHits();
   }
 
   /* ── The best computors ────────────────────────────────────────────
@@ -1775,6 +1797,35 @@ body { background: var(--bg); }
     note.textContent = t("coNote", { m: Math.round((o.deadline_s || 3600) / 60), mc: fmtInt(o.min_correct),
       t: o.read_at ? dayHm(o.read_at) : "–", a: fmtInt(o.answered), q: fmtInt(o.queried), n: fmtInt(o.qualified),
       ok: fmtInt(ck.matched), c: fmtInt(ck.checked) });
+  }
+
+  /* ── The last 100 hours (CFB, 2026-12-09) ──────────────────────────
+     Its own panel: the best identities over the last 100 counted hours,
+     computors and candidates. Shows only; feeds nothing else. */
+  function renderLast100() {
+    var o = (D && D.official) || null, box = $("l100-box"), note = $("l100-note");
+    if (!box) return;
+    var L = o && !o.error && o.phase === "prediction" ? o.last100 : null;
+    var pc = function (v) { return v == null ? "–" : (Math.round(v * 1000) / 10).toLocaleString(locale()) + " %"; };
+    if (!L || !L.hours || !(L.ranking || []).length) {
+      box.innerHTML = '<div class="bd-empty">' + esc(t(o && o.phase === "training" ? "coTraining" : "lhEmpty")) + "</div>";
+      note.textContent = t("lhNote");
+      return;
+    }
+    var rng = t(L.hours < L.window_h ? "lhRange" : "lhRangeFull", { n: fmtInt(L.hours), w: fmtInt(L.window_h),
+      a: dayHm(L.from_at), b: dayHm(L.to_at) });
+    var h = '<div class="dr-title">' + esc(rng) + '</div><div class="hits-wrap"><table class="hits"><thead><tr><th>' +
+      esc(t("lhHId")) + "</th><th>" + esc(t("lhHType")) + "</th><th>" + esc(t("coHCorrect")) + "</th><th>" + esc(t("coHAcc")) +
+      "</th></tr></thead><tbody>";
+    L.ranking.forEach(function (r, i) {
+      var id = r.identity || "", short = id.slice(0, 5) + "…" + id.slice(-4);
+      h += "<tr><td>" + (i + 1) + ' <a class="co-id" href="https://explorer.qubic.org/network/address/' + esc(id) +
+        '" target="_blank" rel="noreferrer" title="' + esc(id) + '">' + esc(short) + "</a></td><td>" +
+        esc(t(r.computor === false ? "lhCand" : "lhComp")) + "</td><td>" + fmtInt(r.correct) + "/" + fmtInt(r.hours) +
+        "</td><td>" + pc(r.rate) + "</td></tr>";
+    });
+    box.innerHTML = h + "</tbody></table></div>";
+    note.textContent = t("lhNote");
   }
 
   /* ── The last 24 hours ─────────────────────────────────────────────
@@ -2313,7 +2364,7 @@ body { background: var(--bg); }
   /* ── Wiring ───────────────────────────────────────────────────────── */
   /* ── Changes on request ───────────────────────────────────────────
      Kept in step with README.md ("BTC page: changes on request") and
-     docs/CONCEPT_BTC_RANKING sections 1, 12-14. Oldest first. */
+     docs/CONCEPT_BTC_RANKING sections 1, 12-15. Oldest first. */
   var CHANGES = [
     { d: "2026-11-24", who: "Come-from-Beyond", v: "v0.17.0",
       en: ["Asked that the call come from the network that predicts best, not the best score.",
@@ -2352,7 +2403,12 @@ body { background: var(--bg); }
       en: ["On our question to the core developers: the core sorts the networks by accuracy over the whole epoch; the last 24 hours are part of it, so the core's code can be used.",
            "So there is no separate 24-hour prediction to read. This page computes it from the core's own answers, as before; no code change."],
       de: ["Zu unserer Frage an die Core-Entwickler: Der Core sortiert die Netze nach Trefferquote über die ganze Epoche; die letzten 24 Stunden sind darin enthalten, also kann man den Code des Cores nutzen.",
-           "Eine eigene 24-Stunden-Vorhersage zum Auslesen gibt es also nicht. Diese Seite berechnet sie wie bisher aus den Antworten des Cores; keine Code-Änderung."] }
+           "Eine eigene 24-Stunden-Vorhersage zum Auslesen gibt es also nicht. Diese Seite berechnet sie wie bisher aus den Antworten des Cores; keine Code-Änderung."] },
+    { d: "2026-12-09", who: "Come-from-Beyond", v: "v0.20.0",
+      en: ["Pointed out that the networks are retrained, so accuracy should not be shown over the whole epoch, only over the last 100 candles (hours).",
+           "Built: a panel of its own, \"The last 100 hours\", with the 10 best identities, computors and candidates. Everything else on the page stays as it was."],
+      de: ["Wies darauf hin, dass die Netze neu trainiert werden; die Trefferquote soll deshalb nicht über die ganze Epoche gezeigt werden, sondern nur über die letzten 100 Kerzen (Stunden).",
+           "Umgesetzt: ein eigenes Panel „Die letzten 100 Stunden“ mit den 10 besten Identitäten, Computors und Kandidaten. Alles andere auf der Seite bleibt, wie es war."] }
   ];
   function renderChanges() {
     var box = $("ch-list");

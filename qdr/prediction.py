@@ -64,6 +64,10 @@ DEFAULT_DEADLINE_S = 3600         # v1.316.0: 60 min before the hour ends (v1.31
 # 2.3a). An hour closing before that has only the hours up to the one before.
 STORE_LAG_S = 300
 LEADER_WINDOW_H = 24              # CFB 2026-12-06: "most accurate model (based on last 24 hours)"
+# CFB 2026-12-09: "ANNs are retrained, so take this into account don't output
+# accuracy for whole epoch, only last 100 candles should be taken" -- shown as a
+# panel of its own (last_window); everything else on the page stays as it was.
+LAST_WINDOW_H = 100
 CANDIDATES_MAX = int(os.environ.get("QDR_PREDICTION_CANDIDATES", "2000"))
 TOP_SHOWN = 10
 # A consensus call needs this share of the votes on one side: the mark of the
@@ -250,6 +254,35 @@ def leader24(use: list[dict], hour: int, ctrs: dict[str, "Counters"], counted: l
             "hours": window_h, "decided_over": w, "computor": is_computor(win)}
 
 
+def last_window(rows: list[dict], ctrs: dict[str, "Counters"], closed: list[int],
+                window_h: int = LAST_WINDOW_H, top: int = TOP_SHOWN) -> dict:
+    """The best identities -- computors and candidates -- over the last
+    `window_h` closed counted hours (`closed`, oldest first), for the page's
+    "last 100 hours" panel (CFB, 2026-12-09: networks are retrained, so the
+    whole epoch is no measure). A skipped hour -- no answer, or not yet taking
+    part -- counts as wrong (CFB, 2026-12-08), so every identity is measured on
+    the same hours. Order: more correct hours, then the lower solution tick.
+    Fewer than `window_h` hours so far: all of them, and `hours` says how many."""
+    win = closed[-window_h:]
+    out = {"window_h": window_h, "hours": len(win), "ranking": [],
+           "from_at": antask.hour_at(win[0]) - antask.HOUR_S if win else None,
+           "to_at": antask.hour_at(win[-1]) if win else None}
+    if not win or not rows:
+        return out
+    lo, hi = win[0], win[-1] + 1
+
+    def correct(r):
+        c = ctrs[r["pubkey"]]
+        return c.before(hi)[1] - c.before(lo)[1]
+
+    scored = sorted(((correct(r), r) for r in rows),
+                    key=lambda x: (-x[0], int(x[1].get("sol_tick") or 1 << 62)))
+    out["ranking"] = [{"identity": r["identity"], "correct": ok, "hours": len(win),
+                       "rate": round(ok / len(win), 4), "computor": is_computor(r)}
+                      for ok, r in scored[:top]]
+    return out
+
+
 def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: int, final_only: bool,
           counted: Optional[list[int]] = None) -> dict:
     """One hour as the core sees it: which computors take part, how they
@@ -395,5 +428,8 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
         "vs_consensus": versus("consensus_hit"),
         "vs_leader24": versus("leader24_hit"),
     }
+    # The last 100 closed counted hours, a panel of its own (CFB, 2026-12-09).
+    closed = [h for h in counted if deadline_at(h, deadline_s) <= last]
     return dict(out, ranking=ranking, ranked=sum(1 for r in seats if int(r["correct"]) >= MIN_CORRECT),
-                hours=hours_out, open=open_, stats=stats, check=check(rows, targets, counted))
+                hours=hours_out, open=open_, stats=stats, check=check(rows, targets, counted),
+                last100=last_window(rows, ctrs, closed))
