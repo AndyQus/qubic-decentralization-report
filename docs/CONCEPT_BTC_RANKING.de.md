@@ -746,5 +746,12 @@ unseren Beitrag auf X, dass die BTC-Seite in Epoche 244 wieder Tipps zeigt, schr
 
 Die Antworten der Netze in den ersten 24 Stunden einer Epoche sind also noch nicht als Vorhersage
 gemeint. Zusammen mit dem Nachtrag oben gilt: nutzbar ab etwa 24 Stunden nach dem Epochenwechsel, das
-100-Stunden-Fenster ist ab etwa Sonntag voll. Auf der Seite wurde dafür nichts geändert: Sie zeigt und
-zählt diese Stunden weiterhin. Im Änderungsprotokoll vermerkt.
+100-Stunden-Fenster ist ab etwa Sonntag voll.
+
+**Was gebaut wurde (v0.21.0):** Die Seite markiert diese Stunden als „Vortraining“ — eine Zeile unter
+jedem Tipp oben, solange seine Stunde hineinfällt, und ein oranger Rand an der Zelle der Stunde im
+Stundenstreifen, jeweils mit dem Zitat als Tooltip. Das Fenster rechnet die Seite aus dem nominellen
+Epochenstart (Mittwoch 12:00 UTC = `epoch.ends_at` − 7 Tage) bis 24 Stunden danach; eine Stunde gehört
+dazu, wenn sie darin beginnt. **Bewusst nicht geändert:** Die Stunden werden weiterhin angezeigt,
+getippt und in allen Trefferquoten, der offiziellen Zählung und den Panels gezählt; es ist eine
+Markierung, kein Filter.

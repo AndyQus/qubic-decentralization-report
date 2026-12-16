@@ -723,5 +723,11 @@ on X that the BTC page shows calls again in epoch 244, CFB wrote:
 
 So the networks' answers in the first 24 hours of an epoch are not yet meant as predictions. Together
 with the addendum above, the usable time is roughly from 24 hours after the epoch change, and the
-100-hour window is full from about Sunday. Nothing on the page was changed for this: it still shows
-and counts these hours. Noted in the change log.
+100-hour window is full from about Sunday.
+
+**What was built (v0.21.0):** the page marks these hours as "pretraining" — a line under each call at
+the top while its hour falls into them, and an amber edge on the hour's cell in the hour-by-hour tape,
+each with the quote as tooltip. The window is computed in the page from the epoch's nominal start
+(Wednesday 12:00 UTC = `epoch.ends_at` − 7 days) to 24 hours later; an hour belongs to it if it starts
+inside. **Deliberately not changed:** the hours are still shown, called and counted in every hit rate,
+the official count and the panels; it is a mark, not a filter.

@@ -329,6 +329,8 @@ body { background: var(--bg); }
 .shard.pending { border: 2px dashed var(--border-strong); background: transparent; animation: pend 2.2s ease-in-out infinite; }
 .shard.pending .gl { color: var(--muted); text-shadow: none; top: 30px; font-size: 18px; }
 .shard.pending .num { color: var(--muted); text-shadow: none; }
+/* Pretraining (CFB, 2026-12-16): the first 24 hours of an epoch. Marked only; still counted. */
+.shard.pre { border-color: var(--warn); box-shadow: inset 0 3px 0 var(--warn); }
 .shard-cut { width: 2px; height: 84px; background: var(--accent); border-radius: 1px; opacity: .8; align-self: flex-start; }
 .shard-sub { font-size: 10.5px; color: var(--muted); font-family: var(--mono); height: 14px; line-height: 14px; }
 @keyframes shard-rise { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -349,6 +351,7 @@ body { background: var(--bg); }
   vertical-align: -3px; margin-right: 3px; }
 .tape-legend i.cg:last-of-type { margin-right: 6px; }
 .tape-legend i.p { border: 2px dashed var(--border-strong); }
+.tape-legend i.pr { background: var(--move); box-shadow: inset 0 3px 0 var(--warn); border: 1px solid var(--warn); }
 
 /* ── The last 24 hours: drawn after the price page's flow chart ─────── */
 :root { --chart-halo: #ffffff; }
@@ -450,6 +453,8 @@ body { background: var(--bg); }
 @media (max-width: 760px) { .slot .txt.co-line { white-space: normal; margin-top: -4px; } }
 .slot .txt.co-line b { font-family: var(--mono); }
 .slot .txt.co-line .up { color: var(--hit); } .slot .txt.co-line .down { color: var(--miss); }
+.slot .txt.pre-line { grid-column: 3; font-size: 12.5px; margin-top: -8px; cursor: help; color: var(--warn); }
+@media (max-width: 760px) { .slot .txt.pre-line { margin-top: -4px; } }
 #co-sum b { color: var(--text); font-family: var(--mono); }
 #co-sum .ov-chip.key { border-color: var(--accent); }
 #co-cmp, #co-rank, #l100-box { margin-top: 14px; }
@@ -612,12 +617,14 @@ body { background: var(--bg); }
             <div class="g" id="run-g" aria-hidden="true">?</div>
             <div class="txt" id="run-txt"></div>
             <div class="txt co-line" id="run-co" hidden></div>
+            <div class="txt pre-line" id="run-pre" hidden></div>
           </div>
           <div class="slot">
             <div class="lbl"><span data-i18n="slotNext">Next</span><b id="up-when">–</b></div>
             <div class="g" id="up-g" aria-hidden="true">?</div>
             <div class="txt" id="up-txt"></div>
             <div class="txt co-line" id="up-co" hidden></div>
+            <div class="txt pre-line" id="up-pre" hidden></div>
           </div>
           <div class="progress" id="progress" hidden><div class="bar"><i id="prog-bar"></i></div><span id="prog-txt"></span></div>
         </div>
@@ -728,12 +735,13 @@ body { background: var(--bg); }
   <!-- ── The tape ─────────────────────────────────────────────────────── -->
   <section class="card">
     <h2 data-i18n="tapeTitle">Hour by hour</h2>
-    <p class="desc" data-i18n="tapeDesc">Each cell is one hour: ▲ closed level or higher than the hour before (in whole USDT), ▼ lower. Pale: the last hours of the year-long frame the epoch started with. Bright: hours stored live during this epoch — the ones the colony could not know in advance. Dashed: the hour still to come. The cells show only what Bitcoin did, so they stay neutral; the colony's call sits below each live hour.</p>
+    <p class="desc" data-i18n="tapeDesc">Each cell is one hour: ▲ closed level or higher than the hour before (in whole USDT), ▼ lower. Pale: the last hours of the year-long frame the epoch started with. Bright: hours stored live during this epoch — the ones the colony could not know in advance. Dashed: the hour still to come. Amber edge on top: pretraining, the first 24 hours of the epoch (marked only, still counted). The cells show only what Bitcoin did, so they stay neutral; the colony's call sits below each live hour.</p>
     <div class="tape-wrap" id="tape-wrap"><div class="shards" id="tape"></div></div>
     <div class="tape-legend">
       <span><i class="u"></i><span data-i18n="lgMove">Bitcoin's hour ▲ up or level / ▼ down</span></span>
       <span><i class="f"></i><span data-i18n="lgFrame">frame (known at epoch start)</span></span>
       <span><i class="p"></i><span data-i18n="lgPending">next hour</span></span>
+      <span id="lg-pre" hidden><i class="pr"></i><span data-i18n="lgPre">pretraining (first 24 hours of the epoch)</span></span>
       <span><i class="cg hit">▲</i><i class="cg miss">▼</i><i class="cg">▲</i><span data-i18n="lgCall">colony's call: hit / missed / not judged yet</span></span>
     </div>
   </section>
@@ -963,8 +971,10 @@ body { background: var(--bg); }
       kDir: "Up / Down so far", kDirS: "of the live hours",
       kColony: "Colony", kColonyS: "solutions · threshold {th} errors",
       tapeTitle: "Hour by hour",
-      tapeDesc: "Each cell is one hour: ▲ closed level or higher than the hour before (in whole USDT), ▼ lower. Pale: the last hours of the year-long frame the epoch started with. Bright: hours stored live during this epoch — the ones the colony could not know in advance. Dashed: the hour still to come. The cells show only what Bitcoin did, so they stay neutral. Below each live hour: the colony's call as an icon — the white arrow is the direction it called, green when it hit, red with a white inner ring when it missed, grey while the hour is not judged yet.",
-      lgMove: "Bitcoin's hour ▲ up or level / ▼ down", lgCall: "colony's call: hit / missed / not judged yet", lgFrame: "frame (known at epoch start)", lgPending: "next hour",
+      tapeDesc: "Each cell is one hour: ▲ closed level or higher than the hour before (in whole USDT), ▼ lower. Pale: the last hours of the year-long frame the epoch started with. Bright: hours stored live during this epoch — the ones the colony could not know in advance. Dashed: the hour still to come. Amber edge on top: pretraining, the first 24 hours of the epoch (marked only, still counted). The cells show only what Bitcoin did, so they stay neutral. Below each live hour: the colony's call as an icon — the white arrow is the direction it called, green when it hit, red with a white inner ring when it missed, grey while the hour is not judged yet.",
+      lgMove: "Bitcoin's hour ▲ up or level / ▼ down", lgCall: "colony's call: hit / missed / not judged yet", lgFrame: "frame (known at epoch start)", lgPending: "next hour", lgPre: "pretraining (first 24 hours of the epoch) ⓘ",
+      preLine: "pretraining until {t} ⓘ", preShort: "pretraining (first 24 hours of the epoch)",
+      preTip: "Come-from-Beyond, 16 Dec 2026: \"First 24 hours are just pretraining.\" The networks start anew every epoch (Wednesday 12:00 UTC); their answers in the first 24 hours are not yet meant as predictions. This page still shows and counts these hours as before; they are only marked.",
       cellTip: "{from} – {to} · {dir}", cellLive: "stored live in tick {tick}", cellFrame: "part of the frame", cellFilled: "oracle failed for 24 h, previous price reused (counts as ▲)",
       dirUp: "▲ Up or level", dirDown: "▼ Down", pendTip: "{from} – {to} · not on the network yet",
       dayTitle: "Bitcoin, last 24 hours",
@@ -1123,8 +1133,10 @@ body { background: var(--bg); }
       kDir: "Up / Down bisher", kDirS: "der Live-Stunden",
       kColony: "Kolonie", kColonyS: "Lösungen · Schwelle {th} Fehler",
       tapeTitle: "Stunde für Stunde",
-      tapeDesc: "Jede Zelle ist eine Stunde: ▲ gleich oder höher geschlossen als die Stunde davor (in ganzen USDT), ▼ tiefer. Blass: die letzten Stunden des Jahresrahmens, mit dem die Epoche begann. Kräftig: Stunden, die während dieser Epoche live gespeichert wurden — die die Kolonie vorher nicht kennen konnte. Gestrichelt: die Stunde, die noch kommt. Die Zellen zeigen nur, was Bitcoin getan hat, und bleiben deshalb neutral. Unter jeder Live-Stunde: der Tipp der Kolonie als Icon — der weiße Pfeil ist die getippte Richtung, grün wenn er traf, rot mit weißem Innenrand wenn nicht, grau solange die Stunde noch nicht ausgewertet ist.",
-      lgMove: "Bitcoins Stunde ▲ Up oder gleich / ▼ Down", lgCall: "Tipp der Kolonie: getroffen / verfehlt / noch offen", lgFrame: "Rahmen (bei Epochenstart bekannt)", lgPending: "nächste Stunde",
+      tapeDesc: "Jede Zelle ist eine Stunde: ▲ gleich oder höher geschlossen als die Stunde davor (in ganzen USDT), ▼ tiefer. Blass: die letzten Stunden des Jahresrahmens, mit dem die Epoche begann. Kräftig: Stunden, die während dieser Epoche live gespeichert wurden — die die Kolonie vorher nicht kennen konnte. Gestrichelt: die Stunde, die noch kommt. Oranger Rand oben: Vortraining, die ersten 24 Stunden der Epoche (nur markiert, weiter gezählt). Die Zellen zeigen nur, was Bitcoin getan hat, und bleiben deshalb neutral. Unter jeder Live-Stunde: der Tipp der Kolonie als Icon — der weiße Pfeil ist die getippte Richtung, grün wenn er traf, rot mit weißem Innenrand wenn nicht, grau solange die Stunde noch nicht ausgewertet ist.",
+      lgMove: "Bitcoins Stunde ▲ Up oder gleich / ▼ Down", lgCall: "Tipp der Kolonie: getroffen / verfehlt / noch offen", lgFrame: "Rahmen (bei Epochenstart bekannt)", lgPending: "nächste Stunde", lgPre: "Vortraining (erste 24 Stunden der Epoche) ⓘ",
+      preLine: "Vortraining bis {t} ⓘ", preShort: "Vortraining (erste 24 Stunden der Epoche)",
+      preTip: "Come-from-Beyond, 16. Dez. 2026: „First 24 hours are just pretraining.“ Die Netze beginnen jede Epoche neu (Mittwoch 12:00 UTC); ihre Antworten in den ersten 24 Stunden sind noch nicht als Vorhersage gemeint. Diese Seite zeigt und zählt diese Stunden weiterhin wie bisher; sie sind nur markiert.",
       cellTip: "{from} – {to} · {dir}", cellLive: "live gespeichert in Tick {tick}", cellFrame: "Teil des Rahmens", cellFilled: "Oracle 24 h ausgefallen, Vorstundenkurs übernommen (zählt als ▲)",
       dirUp: "▲ Up oder gleich", dirDown: "▼ Down", pendTip: "{from} – {to} · noch nicht im Netz",
       dayTitle: "Bitcoin, letzte 24 Stunden",
@@ -1284,6 +1296,24 @@ body { background: var(--bg); }
     return '<div class="mark">' + callBadge(h.call, h.hit, ahead) + "</div>";
   }
 
+  // Pretraining (CFB, 2026-12-16: "First 24 hours are just pretraining"): an
+  // hour, given by the moment it ends, that starts within the first 24 hours of
+  // the current epoch (nominal start Wednesday 12:00 UTC = ends_at - 7 days).
+  // Only marked: every hour is still shown and counted as before.
+  function preUntil() {
+    var e = D && D.epoch && D.epoch.ends_at;
+    return e ? e - 6 * 86400 : null;
+  }
+  function isPre(at) {
+    var u = preUntil();
+    return u != null && at != null && at <= u && at > u - 86400;
+  }
+  function preLine(el, at) {
+    var on = isPre(at);
+    el.hidden = !on;
+    if (on) { el.textContent = t("preLine", { t: dayHm(preUntil()) }); el.title = t("preTip"); }
+  }
+
   function renderTape() {
     var tape = $("tape");
     var task = (D && D.task) || {};
@@ -1293,12 +1323,14 @@ body { background: var(--bg); }
     // to see what the live hours continue. Shards wrap into rows, never scroll.
     var frame = (D.hours || []).filter(function (h) { return !h.live; }).slice(-24);
     var live = (D.hours || []).filter(function (h) { return h.live; });
-    var newest = live.length ? live[live.length - 1].hour : null;
+    var newest = live.length ? live[live.length - 1].hour : null, anyPre = false;
     frame.concat(live).forEach(function (h, i) {
       if (h.live && !cutDone) { html += '<div class="shard-cut" aria-hidden="true"></div>'; cutDone = true; }
       var cls = "shard " + (h.up ? "up" : "down") + (h.live ? " live" : " frame") + (h.filled ? " filled" : "") +
         (h.hour === newest ? " newest" : "");
-      var tip = cellTitle(h) + (h.call != null ? " · " + callTip(h.call, h.hit) : "");
+      var pre = h.live && isPre(h.at);
+      if (pre) { cls += " pre"; anyPre = true; }
+      var tip = cellTitle(h) + (h.call != null ? " · " + callTip(h.call, h.hit) : "") + (pre ? " · " + t("preShort") : "");
       // Rise in once; later redraws keep still unless the hour is new.
       var delay = firstDraw ? (Math.min(i, 60) * 18) : (shownLive[h.hour] || !h.live ? -1 : 0);
       if (h.live) shownLive[h.hour] = true;
@@ -1320,6 +1352,8 @@ body { background: var(--bg); }
         markHtml({ call: mine }, true) + "</div>";
     }
     tape.innerHTML = html;
+    var lg = $("lg-pre");
+    if (lg) { lg.hidden = !anyPre; lg.title = t("preTip"); }
     firstDraw = false;
   }
 
@@ -1378,6 +1412,8 @@ body { background: var(--bg); }
     }
     coLine($("run-co"), ok ? o.next_hour : null);
     coLine($("up-co"), ok ? o.next_hour + 1 : null);
+    preLine($("run-pre"), ok ? o.next_at : null);
+    preLine($("up-pre"), ok ? o.next_at + 3600 : null);
     var pr = c.progress, prog = $("progress");
     if (pr && pr.total && pr.done < pr.total) {
       prog.hidden = false;
@@ -2420,11 +2456,11 @@ body { background: var(--bg); }
            "Adapted: the network rebuild (tools/replayer) now follows v1.317.1 and again matches qubic/core's own reference values exactly. The core's official count, the vote and the 100-hour panel were not affected. The last hours before each epoch change still get no call (unchanged in the core)."],
       de: ["Epoche 244 läuft auf qubic/core v1.317.1, das die Mining-Netze umgebaut hat (PR #1104): 128 statt 1024 Neuronen, jedes liest 2 statt 3 Nachbarn, alle Neuronen starten bei „unbekannt“, Neuron 0 ist die Ausgabe, und verändert wird nur noch die Verdrahtung. Die nachgebauten Netze dieser Seite passten nicht mehr zu den Fehlerwerten der Knoten, deshalb zeigte sie seit dem Epochenwechsel keinen Tipp — mit Absicht, statt eines falschen.",
            "Angepasst: Der Nachbau der Netze (tools/replayer) folgt jetzt v1.317.1 und trifft wieder genau die Referenzwerte von qubic/core. Die offizielle Zählung des Cores, die Abstimmung und das 100-Stunden-Panel waren nicht betroffen. Die letzten Stunden vor jedem Epochenwechsel bekommen weiterhin keinen Tipp (im Core unverändert)."] },
-    { d: "2026-12-16", who: "Come-from-Beyond", v: "",
+    { d: "2026-12-16", who: "Come-from-Beyond", v: "v0.21.0",
       en: ["Replying to our post that the page shows calls again in epoch 244: \"First 24 hours are just pretraining\".",
-           "Noted: the first 24 hours of an epoch are not yet meant as predictions. The page still shows and counts them; no code change."],
+           "Built: the first 24 hours of each epoch are marked as \"pretraining\" — under the calls at the top and in the hour-by-hour tape (amber edge). They are still shown and counted in the hit rates as before."],
       de: ["Als Antwort auf unseren Beitrag, dass die Seite in Epoche 244 wieder Tipps zeigt: „First 24 hours are just pretraining“.",
-           "Vermerkt: Die ersten 24 Stunden einer Epoche sind noch nicht als Vorhersage gemeint. Die Seite zeigt und zählt sie weiterhin; keine Code-Änderung."] }
+           "Umgesetzt: Die ersten 24 Stunden jeder Epoche sind als „Vortraining“ markiert — unter den Tipps oben und im Stundenstreifen (oranger Rand). Sie werden weiterhin angezeigt und in den Trefferquoten gezählt wie bisher."] }
   ];
   function renderChanges() {
     var box = $("ch-list");
