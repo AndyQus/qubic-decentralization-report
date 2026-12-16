@@ -5,12 +5,15 @@
 # targets UEFI/MSVC, so four headers are copied with their includes pointed at
 # platform_shim.h; nothing else in them changes. Proven bit-exact on 2026-11-18:
 # test/data/gt_ant_production.csv chain 11 depth 0 -> 5966/0, and a live epoch-240
-# solution (tick 91,912,670) -> 4332, the error the node logged. Linked statically,
+# solution (tick 91,912,670) -> 4332, the error the node logged. Re-proven for
+# v1.317.1 (new network: 128 neurons, 2 neighbours, no start state) on 2026-12-16:
+# chains 0 and 11, depths 0-3 -> 4248/4242/4242/4242 and 4256/4246/4218/4218, shift 0,
+# and a live epoch-244 lineage of 36 nodes matched every logged error. Linked statically,
 # so the binary runs on the python:slim runtime image whatever its glibc.
 #
 # Usage: sh build.sh [core-tag]   (needs git and clang++ >= 18)
 set -eu
-TAG="${1:-v1.313.0}"
+TAG="${1:-v1.317.1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 git clone -q --depth 1 --branch "$TAG" https://github.com/qubic/core "$WORK/core"

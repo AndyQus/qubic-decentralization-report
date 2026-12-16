@@ -54,6 +54,13 @@ Source: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
    0 = down · 1 = up · 2 = "don't know" (counts as an error in the scorer)
 ```
 
+> **Since epoch 244 (qubic/core v1.317.1, 2026-12-16, PR #1104) the network is different:** 128
+> neurons, 2 neighbours + a 9-entry LUT each, no start state (every neuron starts at 2 = UNKNOWN),
+> neuron 0 is the output, and a tick on which it is UNKNOWN is not graded (the network ticks again).
+> There is no control neuron and only the wiring is mutated. `tools/replayer` follows this from
+> v0.20.2 and again matches the core's reference values (`test/data/gt_ant_production.csv`).
+> Until then every rebuilt network of epoch 244 missed the logged error, and the page showed no call.
+
 - **Error** = number of wrong trits in the 8,760-hour frame. Fewer is better.
 - **Acceptance threshold** (epoch 240): 4,350 errors, i.e. just better than a coin toss.
 - **Shift**: if a network has at most 3,504 errors in the frame (`ADVANCE_THRESHOLD`, at least

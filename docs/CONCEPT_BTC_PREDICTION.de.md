@@ -55,6 +55,14 @@ Quelle: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
    0 = runter · 1 = rauf · 2 = „weiß nicht“ (zählt im Scorer als Fehler)
 ```
 
+> **Seit Epoche 244 (qubic/core v1.317.1, 2026-12-16, PR #1104) ist das Netz anders:** 128
+> Neuronen, je 2 Nachbarn + eine LUT mit 9 Einträgen, kein Startzustand (alle Neuronen starten bei
+> 2 = UNBEKANNT), Neuron 0 ist die Ausgabe, und ein Takt, in dem es UNBEKANNT ist, wird nicht
+> bewertet (das Netz taktet weiter). Es gibt kein Kontrollneuron mehr, mutiert wird nur die
+> Verdrahtung. `tools/replayer` folgt dem ab v0.20.2 und trifft wieder die Referenzwerte des Cores
+> (`test/data/gt_ant_production.csv`). Bis dahin verfehlte jedes nachgebaute Netz der Epoche 244 den
+> protokollierten Fehler, und die Seite zeigte keinen Tipp.
+
 - **Fehler** = Anzahl falscher Trits im Rahmen von 8760 Stunden. Weniger ist besser.
 - **Annahme-Schwelle** (Epoch 240): 4350 Fehler, also knapp besser als ein Münzwurf.
 - **Shift**: Hat ein Netz höchstens 3504 Fehler im Rahmen (`ADVANCE_THRESHOLD`, das sind mindestens

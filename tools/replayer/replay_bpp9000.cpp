@@ -13,8 +13,10 @@
 //   dump <id>      -> "ann <id> <shift> <annHex>"
 //   calls <id> <n> -> "calls <id> <trits>"   outputs of emits WINDOW_WIDTH .. +n-1
 //
-// ANN layout (as qubic/core exports it): P*K uint16 wiring (LE), P start trits,
-// P*27 LUT bytes. A walk whose parent is unknown answers "err <id> no-parent".
+// ANN layout (as qubic/core exports it, v1.317.0 on): P*K uint16 wiring (LE),
+// then P*9 LUT bytes; K = 2 neighbours, no start state (every neuron starts at
+// UNKNOWN), neuron 0 is the output. A walk whose parent is unknown answers
+// "err <id> no-parent".
 #include "bpp9000_settings_shim.h"
 #include "score_bpp9000_reference.h"
 
@@ -46,11 +48,12 @@ struct Params
 using Miner = score_bpp9000_reference::Miner<Params>;
 static constexpr unsigned long long P = Params::populationThreshold;
 static constexpr unsigned long long LINKS = P * Params::numberOfNeighbors;
-static constexpr unsigned long long LUT = P * 27;
+static constexpr unsigned long long LUT_SIZE = Miner::lutSize;   // 3^K = 9
+static constexpr unsigned long long LUT = P * LUT_SIZE;
+static_assert(Params::numberOfNeighbors == 2, "the rollout below reads two neighbours");
 
 struct Net
 {
-    std::vector<unsigned char> initial = std::vector<unsigned char>(P);
     std::vector<unsigned int> wiring = std::vector<unsigned int>(LINKS);
     std::vector<unsigned char> lut = std::vector<unsigned char>(LUT);
     unsigned int shift = 0;
@@ -86,7 +89,6 @@ static std::string toHex(const unsigned char* p, size_t n)
 
 static void toMiner(const Net& net, Miner& m)
 {
-    memcpy(m.curInitial, net.initial.data(), P);
     for (unsigned long long i = 0; i < LINKS; ++i) m.neighborIndices[i] = net.wiring[i];
     memcpy(m.curLut, net.lut.data(), LUT);
 }
@@ -94,7 +96,6 @@ static void toMiner(const Net& net, Miner& m)
 static Net fromBest(const Miner& m, unsigned int shift)
 {
     Net net;
-    memcpy(net.initial.data(), m.bestInitial, P);
     for (unsigned long long i = 0; i < LINKS; ++i) net.wiring[i] = m.bestNeighborIndices[i];
     memcpy(net.lut.data(), m.bestLut, LUT);
     net.shift = shift;
@@ -104,29 +105,29 @@ static Net fromBest(const Miner& m, unsigned int shift)
 static std::string annHex(const Net& net)
 {
     std::vector<unsigned char> b;
-    b.reserve(LINKS * 2 + P + LUT);
+    b.reserve(LINKS * 2 + LUT);
     for (unsigned long long i = 0; i < LINKS; ++i) { b.push_back(net.wiring[i] & 0xFF); b.push_back((net.wiring[i] >> 8) & 0xFF); }
-    b.insert(b.end(), net.initial.begin(), net.initial.end());
     b.insert(b.end(), net.lut.begin(), net.lut.end());
     return toHex(b.data(), b.size());
 }
 
 static bool parseAnn(const std::string& h, Net& net)
 {
-    std::vector<unsigned char> b(LINKS * 2 + P + LUT);
+    std::vector<unsigned char> b(LINKS * 2 + LUT);
     if (!hexBytes(h, b.data(), b.size())) return false;
     size_t o = 0;
     for (unsigned long long i = 0; i < LINKS; ++i, o += 2) net.wiring[i] = (unsigned int)(b[o] | (b[o + 1] << 8));
-    for (unsigned long long n = 0; n < P; ++n) net.initial[n] = b[o++];
     for (unsigned long long i = 0; i < LUT; ++i) net.lut[i] = b[o++];
     return true;
 }
 
 // The network's output trit for every emit from WINDOW_WIDTH on, `n` of them.
+// Same rollout as the core's scorer: every neuron starts at UNKNOWN, a tick on
+// which the output neuron is not UNKNOWN is an emit.
 static std::string calls(Miner& m, const Net& net, unsigned long long n)
 {
     toMiner(net, m);
-    for (unsigned long long k = 0; k < P; ++k) m.neuronOut[k] = m.curInitial[k];
+    for (unsigned long long k = 0; k < P; ++k) m.neuronOut[k] = Miner::TRIT_UNKNOWN;
     const unsigned long long want = Params::windowWidth + n;
     std::string out;
     unsigned long long counter = 0, ticks = 0;
@@ -136,14 +137,13 @@ static std::string calls(Miner& m, const Net& net, unsigned long long n)
         memcpy(m.neuronPrev, m.neuronOut, P);
         for (unsigned long long k = 0; k < P; ++k)
         {
-            const unsigned long long t0 = m.neuronPrev[m.neighborIndices[k * 3 + 0]];
-            const unsigned long long t1 = m.neuronPrev[m.neighborIndices[k * 3 + 1]];
-            const unsigned long long t2 = m.neuronPrev[m.neighborIndices[k * 3 + 2]];
-            m.neuronOut[k] = m.curLut[k * 27 + (t0 + 3 * t1 + 9 * t2)];
+            const unsigned long long t0 = m.neuronPrev[m.neighborIndices[k * 2 + 0]];
+            const unsigned long long t1 = m.neuronPrev[m.neighborIndices[k * 2 + 1]];
+            m.neuronOut[k] = m.curLut[k * LUT_SIZE + (t0 + 3 * t1)];
         }
-        if (m.neuronOut[m.controlIndex] != Miner::TRIT_UNKNOWN)
+        if (m.neuronOut[Miner::outputNeuron] != Miner::TRIT_UNKNOWN)
         {
-            if (counter >= Params::windowWidth) out.push_back((char)('0' + m.neuronOut[m.outputIndex]));
+            if (counter >= Params::windowWidth) out.push_back((char)('0' + m.neuronOut[Miner::outputNeuron]));
             counter++;
         }
     }
@@ -214,7 +214,6 @@ int main()
                 unsigned char* pool = mapPool(seed, poolFile);
                 if (!pool) { std::printf("err seed pool-file\n"); std::fflush(stdout); continue; }
                 m->poolVec.mapped = pool;
-                m->deriveControlOutput(seed);
             }
             seeded = true;
             std::printf("ok seed\n");
@@ -259,7 +258,7 @@ int main()
             }
             m->deriveMutationSeeds(pk, nonce, anchor);
             const score_engine::Rating r = m->computeScoreFromParentShift(parentShift, limit,
-                Miner::changesPerStep(nonce), nonce[2], Miner::modeOf(nonce));
+                Miner::changesPerStep(nonce), nonce[2]);
             nets[id] = fromBest(*m, r.shift);
             std::printf("res %s %u %u\n", id.c_str(), r.error, r.shift);
         }
