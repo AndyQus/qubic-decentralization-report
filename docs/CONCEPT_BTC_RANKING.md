@@ -715,3 +715,13 @@ if it works, in the future we can trade "only" from sunday to wednesday?", CFB a
 Asked for the date of the IPO: "14th April". An epoch begins on Wednesday with new models; 100 hours
 later, about Sunday, the panel's window is full. After the IPO, check whether the window is still
 needed. No code change.
+
+**Addendum 2026-12-16 (21:40 CET): the first 24 hours are pretraining.** On Discord, replying to our post
+on X that the BTC page shows calls again in epoch 244, CFB wrote:
+
+> First 24 hours are just pretraining
+
+So the networks' answers in the first 24 hours of an epoch are not yet meant as predictions. Together
+with the addendum above, the usable time is roughly from 24 hours after the epoch change, and the
+100-hour window is full from about Sunday. Nothing on the page was changed for this: it still shows
+and counts these hours. Noted in the change log.

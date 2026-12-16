@@ -738,3 +738,13 @@ basically, even if it works, in the future we can trade "only" from sunday to we
 Auf die Frage nach dem IPO-Termin: „14th April“. Eine Epoche beginnt am Mittwoch mit neuen Modellen;
 100 Stunden später, etwa am Sonntag, ist das Fenster des Panels voll. Nach dem IPO prüfen, ob das Fenster
 noch nötig ist. Keine Code-Änderung.
+
+**Nachtrag 2026-12-16 (21:40 MEZ): Die ersten 24 Stunden sind Vortraining.** Auf Discord, als Antwort auf
+unseren Beitrag auf X, dass die BTC-Seite in Epoche 244 wieder Tipps zeigt, schrieb CFB:
+
+> First 24 hours are just pretraining
+
+Die Antworten der Netze in den ersten 24 Stunden einer Epoche sind also noch nicht als Vorhersage
+gemeint. Zusammen mit dem Nachtrag oben gilt: nutzbar ab etwa 24 Stunden nach dem Epochenwechsel, das
+100-Stunden-Fenster ist ab etwa Sonntag voll. Auf der Seite wurde dafür nichts geändert: Sie zeigt und
+zählt diese Stunden weiterhin. Im Änderungsprotokoll vermerkt.

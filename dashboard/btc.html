@@ -2419,7 +2419,12 @@ body { background: var(--bg); }
       en: ["Epoch 244 runs on qubic/core v1.317.1, which rebuilt the mining networks (PR #1104): 128 neurons instead of 1024, each reads 2 neighbours instead of 3, every neuron starts at \"unknown\", neuron 0 is the output, and only the wiring is mutated. The page's rebuilt networks no longer matched the errors the nodes logged, so from the epoch change it showed no call — on purpose, rather than a wrong one.",
            "Adapted: the network rebuild (tools/replayer) now follows v1.317.1 and again matches qubic/core's own reference values exactly. The core's official count, the vote and the 100-hour panel were not affected. The last hours before each epoch change still get no call (unchanged in the core)."],
       de: ["Epoche 244 läuft auf qubic/core v1.317.1, das die Mining-Netze umgebaut hat (PR #1104): 128 statt 1024 Neuronen, jedes liest 2 statt 3 Nachbarn, alle Neuronen starten bei „unbekannt“, Neuron 0 ist die Ausgabe, und verändert wird nur noch die Verdrahtung. Die nachgebauten Netze dieser Seite passten nicht mehr zu den Fehlerwerten der Knoten, deshalb zeigte sie seit dem Epochenwechsel keinen Tipp — mit Absicht, statt eines falschen.",
-           "Angepasst: Der Nachbau der Netze (tools/replayer) folgt jetzt v1.317.1 und trifft wieder genau die Referenzwerte von qubic/core. Die offizielle Zählung des Cores, die Abstimmung und das 100-Stunden-Panel waren nicht betroffen. Die letzten Stunden vor jedem Epochenwechsel bekommen weiterhin keinen Tipp (im Core unverändert)."] }
+           "Angepasst: Der Nachbau der Netze (tools/replayer) folgt jetzt v1.317.1 und trifft wieder genau die Referenzwerte von qubic/core. Die offizielle Zählung des Cores, die Abstimmung und das 100-Stunden-Panel waren nicht betroffen. Die letzten Stunden vor jedem Epochenwechsel bekommen weiterhin keinen Tipp (im Core unverändert)."] },
+    { d: "2026-12-16", who: "Come-from-Beyond", v: "",
+      en: ["Replying to our post that the page shows calls again in epoch 244: \"First 24 hours are just pretraining\".",
+           "Noted: the first 24 hours of an epoch are not yet meant as predictions. The page still shows and counts them; no code change."],
+      de: ["Als Antwort auf unseren Beitrag, dass die Seite in Epoche 244 wieder Tipps zeigt: „First 24 hours are just pretraining“.",
+           "Vermerkt: Die ersten 24 Stunden einer Epoche sind noch nicht als Vorhersage gemeint. Die Seite zeigt und zählt sie weiterhin; keine Code-Änderung."] }
   ];
   function renderChanges() {
     var box = $("ch-list");
