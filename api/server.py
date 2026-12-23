@@ -641,6 +641,17 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     announcement of 2026-12-06; the core does not compute it). `stats` has each
     and ours on the same hours, `check` how many identities' counters the
     rebuild reproduces (docs/CONCEPT_BTC_RANKING.md sections 12 and 14).
+
+    `tracker` is the computors' warning signs (docs/CONCEPT_BTC_TRACKER.md),
+    read from the PRED_ANS logs after every hour: per computor its hit rates over
+    the last 24, 48 and 100 counted hours, the error of the network answering
+    now, its best error now and 24 hours ago, its solutions in the last 24 hours
+    and the new networks seen with how many answered the open hours as before,
+    with `flags` (`weak_net`: answering with more errors than a candidate may,
+    `no_new_24h`, `resent`); for the whole network `fresh` (hit rate of answers
+    from a solution in the hour before the deadline, 1-23 hours and 24+ hours
+    before) and `streak` (do the best 1 % of the last X hours get the next hour
+    right?). Warning signs, never a verdict.
     """
     import time as _t
 
@@ -657,7 +668,8 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
         return {"status": "unavailable", "reason": (data or {}).get("reason") or "no node answered",
                 "record": record, "call": _current_call(store, view, None),
                 "stats": view["stats"] if not compact else _headline(view["stats"]),
-                "official": None if compact else _official(store, view, None, now)}
+                "official": None if compact else _official(store, view, None, now),
+                "tracker": None if compact else store.tracker_status()}
     task = data.get("task") or {}
     btc_part = data.get("btc") or {}
     hours = [h for h in btc_part.get("hours") or [] if h.get("live") or not compact]
@@ -685,6 +697,8 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
         # The core's official count beside ours (qdr/prediction.py): its
         # ranking, each closed hour's leader answer and computor vote, rates.
         "official": None if compact else _official(store, view, next_hour, now),
+        # The computors' warning signs (qdr/tracker.py), computed by the worker.
+        "tracker": None if compact else store.tracker_status(),
         "price_source": antask_price_source(),
     }
 

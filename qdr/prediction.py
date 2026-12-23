@@ -143,7 +143,13 @@ def read(store, peers: list[str], computors: Callable[[int], list[str]],
         rows.append({"pubkey": pk, "identity": keys[pk], "first_hour": r["first_hour"], "hours": r["hours"],
                      "correct": r["correct"], "sol_tick": sol.get("tick"), "sol_index": sol.get("index"),
                      "base_hour": r["base_hour"], "answers": r["answers"], "computor": int(pk in seat)})
+    before = store.prediction_identities(epoch)
     store.put_prediction_read(epoch, phase, rows, len(keys), len(replies), read_at)
+    try:        # the tracker's "old network sent again" (qdr/tracker.py); never fails the read
+        from qdr import tracker
+        tracker.note_nets(store, epoch, before, rows, read_at, deadline_s)
+    except Exception:
+        pass
     evicted = _evicted(store, epoch, replies, seat, deadline_s)
     return {"state": "read", "epoch": epoch, "queried": len(keys), "answered": len(replies),
             "qualified": len(rows), "candidates": sum(1 for r in rows if not r["computor"]),

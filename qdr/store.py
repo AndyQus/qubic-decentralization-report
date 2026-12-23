@@ -419,6 +419,42 @@ CREATE TABLE IF NOT EXISTS prediction_reads (
     read_at    INTEGER NOT NULL
 );
 
+-- The computors' warning signs (qdr/tracker.py, docs/CONCEPT_BTC_TRACKER.md).
+-- tracker_ids numbers the identities of an epoch in the order first seen;
+-- tracker_hours holds, per closed hour, every identity's answer (one byte per
+-- number: 0 down, 1 up, 2 none, 3 not taking part) and the tick of its
+-- answering solution (uint32 per number), read from the PRED_ANS logs.
+-- tracker_nets: a computor's new solutions seen by the message-84 reads, and
+-- whether each answered the hours still open as before. Two epochs kept.
+CREATE TABLE IF NOT EXISTS tracker_ids (
+    epoch   INTEGER NOT NULL,
+    idx     INTEGER NOT NULL,
+    pubkey  TEXT NOT NULL,
+    PRIMARY KEY (epoch, idx)
+);
+CREATE TABLE IF NOT EXISTS tracker_hours (
+    epoch       INTEGER NOT NULL,
+    hour        INTEGER NOT NULL,
+    close_tick  INTEGER NOT NULL,
+    answers     BLOB NOT NULL,
+    ticks       BLOB NOT NULL,
+    read_at     INTEGER NOT NULL,
+    PRIMARY KEY (epoch, hour)
+);
+CREATE TABLE IF NOT EXISTS tracker_nets (
+    epoch      INTEGER NOT NULL,
+    pubkey     TEXT NOT NULL,
+    sol_tick   INTEGER NOT NULL,
+    sol_index  INTEGER NOT NULL,
+    seen_at    INTEGER NOT NULL,
+    same       INTEGER NOT NULL,
+    PRIMARY KEY (epoch, pubkey, sol_tick, sol_index)
+);
+CREATE TABLE IF NOT EXISTS tracker_status (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    state       TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
 -- What the colony tracker is doing, for the API to report (one row).
 CREATE TABLE IF NOT EXISTS colony_status (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
@@ -597,6 +633,11 @@ class Store:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.executescript(SCHEMA)
+        # The tracker's per-identity lookups (qdr/tracker.py). On its own, after the
+        # schema: on a store that already holds an epoch of solutions (millions of
+        # rows) building it once takes up to a minute or two at the first start.
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_ant_solutions_pubkey ON ant_solutions(pubkey, epoch, tick)")
+        conn.commit()
         # Columns added after a table first shipped: CREATE TABLE IF NOT EXISTS
         # does not touch an existing table, so they are added here.
         cols = {r[1] for r in conn.execute("PRAGMA table_info(btc_hours)")}
@@ -1662,6 +1703,107 @@ class Store:
         out = dict(r)
         out["phase"] = _json.loads(out["phase"])
         return out
+
+    # -- the computors' warning signs (qdr/tracker.py) ---------------------------
+
+    def tracker_ids(self, epoch: int) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute("SELECT pubkey FROM tracker_ids WHERE epoch=? ORDER BY idx",
+                                      (int(epoch),)).fetchall()
+        return [r[0] for r in rows]
+
+    def put_tracker_hour(self, epoch: int, hour: int, close_tick: int, rows: dict, read_at: int) -> None:
+        """One closed hour: rows = {pubkey: (answer, sol_tick)}. New identities
+        get the next numbers; the older epochs beyond the last two are dropped."""
+        from array import array
+        with self._tx() as c:
+            ids = [r[0] for r in c.execute("SELECT pubkey FROM tracker_ids WHERE epoch=? ORDER BY idx",
+                                           (int(epoch),)).fetchall()]
+            index = {pk: i for i, pk in enumerate(ids)}
+            new = [pk for pk in sorted(rows) if pk not in index]
+            for pk in new:
+                index[pk] = len(ids)
+                ids.append(pk)
+            c.executemany("INSERT INTO tracker_ids (epoch,idx,pubkey) VALUES (?,?,?)",
+                          [(int(epoch), index[pk], pk) for pk in new])
+            ans = bytearray([3]) * len(ids)
+            ticks = array("I", [0]) * len(ids)
+            for pk, (a, t) in rows.items():
+                ans[index[pk]] = int(a)
+                ticks[index[pk]] = int(t) & 0xFFFFFFFF
+            c.execute("INSERT OR REPLACE INTO tracker_hours (epoch,hour,close_tick,answers,ticks,read_at) "
+                      "VALUES (?,?,?,?,?,?)",
+                      (int(epoch), int(hour), int(close_tick), bytes(ans), ticks.tobytes(), int(read_at)))
+            for tbl in ("tracker_ids", "tracker_hours", "tracker_nets"):
+                c.execute(f"DELETE FROM {tbl} WHERE epoch < ?", (int(epoch) - 1,))
+
+    def tracker_close_ticks(self, epoch: int) -> dict[int, int]:
+        with self._lock:
+            rows = self._conn.execute("SELECT hour, close_tick FROM tracker_hours WHERE epoch=?",
+                                      (int(epoch),)).fetchall()
+        return {int(r[0]): int(r[1]) for r in rows}
+
+    def tracker_hours(self, epoch: int) -> dict:
+        """{hour: (close_tick, answers bytes, ticks array)}."""
+        from array import array
+        with self._lock:
+            rows = self._conn.execute("SELECT hour, close_tick, answers, ticks FROM tracker_hours WHERE epoch=?",
+                                      (int(epoch),)).fetchall()
+        out = {}
+        for r in rows:
+            t = array("I")
+            t.frombytes(bytes(r[3]))
+            out[int(r[0])] = (int(r[1]), bytes(r[2]), t)
+        return out
+
+    def put_tracker_nets(self, epoch: int, rows: list[tuple]) -> None:
+        """rows: (pubkey, sol_tick, sol_index, seen_at, same)."""
+        with self._tx() as c:
+            c.executemany("INSERT OR IGNORE INTO tracker_nets (epoch,pubkey,sol_tick,sol_index,seen_at,same) "
+                          "VALUES (?,?,?,?,?,?)", [(int(epoch),) + tuple(r) for r in rows])
+
+    def tracker_nets(self, epoch: int, since: int) -> dict[str, list[int]]:
+        """{pubkey: [new networks seen since `since`, of them answering as before]}."""
+        with self._lock:
+            rows = self._conn.execute("SELECT pubkey, COUNT(*), SUM(same) FROM tracker_nets "
+                                      "WHERE epoch=? AND seen_at>=? GROUP BY pubkey",
+                                      (int(epoch), int(since))).fetchall()
+        return {r[0]: [int(r[1]), int(r[2] or 0)] for r in rows}
+
+    def ant_solution_stats(self, epoch: int, pubkeys: list[str], since_tick: Optional[int]) -> dict:
+        """Per identity: best (lowest) error, best error up to `since_tick`, and
+        solutions after it."""
+        out = {}
+        st = int(since_tick) if since_tick is not None else 1 << 62
+        for pk in pubkeys:
+            with self._lock:        # per identity, so the API and other threads interleave
+                r = self._conn.execute(
+                    "SELECT MIN(score), MIN(CASE WHEN tick<=? THEN score END), SUM(tick>?) "
+                    "FROM ant_solutions WHERE pubkey=? AND epoch=?", (st, st, pk, int(epoch))).fetchone()
+            if r and r[0] is not None:
+                out[pk] = {"best": int(r[0]), "best_before": None if r[1] is None else int(r[1]),
+                           "since": int(r[2] or 0)}
+        return out
+
+    def ant_solution_score(self, epoch: int, pubkey: str, tick: int) -> Optional[int]:
+        """The error of an identity's solution in `tick` (the best, should it have two)."""
+        with self._lock:
+            r = self._conn.execute("SELECT MIN(score) FROM ant_solutions WHERE pubkey=? AND epoch=? AND tick=?",
+                                   (pubkey, int(epoch), int(tick))).fetchone()
+        return None if not r or r[0] is None else int(r[0])
+
+    def set_tracker_status(self, state: dict, at: int) -> None:
+        import json as _json
+        with self._tx() as c:
+            c.execute("INSERT INTO tracker_status (id,state,updated_at) VALUES (1,?,?) "
+                      "ON CONFLICT(id) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at",
+                      (_json.dumps(state), int(at)))
+
+    def tracker_status(self) -> Optional[dict]:
+        import json as _json
+        with self._lock:
+            r = self._conn.execute("SELECT state FROM tracker_status WHERE id=1").fetchone()
+        return _json.loads(r[0]) if r else None
 
     def set_colony_status(self, state: dict, at: int) -> None:
         import json as _json

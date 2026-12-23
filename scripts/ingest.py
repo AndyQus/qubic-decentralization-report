@@ -176,6 +176,42 @@ def start_prediction_reader(client, store: Store) -> threading.Thread:
     return t
 
 
+def start_tracker(store: Store) -> threading.Thread:
+    """The computors' warning signs (qdr/tracker.py): after every hour's
+    deadline, read the hours' PRED_ANS logs from a Bob node -- on start the
+    whole running epoch, about 25 minutes -- and compute the panel."""
+    from qdr import bob as bobmod, prediction, tracker
+
+    def loop() -> None:
+        deadline_s = prediction.DEFAULT_DEADLINE_S
+        while True:
+            try:
+                rd = store.prediction_read()
+                phase = (rd or {}).get("phase") or {}
+                if rd and phase.get("phase") == "prediction" and phase.get("first_hour"):
+                    epoch = int(rd["epoch"])
+                    deadline_s = int(phase.get("deadline_s") or deadline_s)
+                    b = bobmod.pick_bob(epoch, timeout=60)
+                    rows = store.prediction_identities(epoch)
+                    last = min(int(r["base_hour"]) for r in rows) + prediction.SLOTS if rows else None
+                    got = (tracker.read(store, b, epoch, int(phase["first_hour"]), deadline_s, last_hour=last)
+                           if b else {"state": "no-bob"})
+                    if got.get("read"):
+                        print(f"[tracker] epoch {epoch}: {got['read']} hours read, {got['hours']} stored, "
+                              f"{got['missing']} missing")
+                    elif got.get("state") not in ("read", "none-closed"):
+                        print(f"[tracker] {got.get('state')}", file=sys.stderr)
+                    s = tracker.summarize(store, epoch, store.btc_hours(epoch=epoch), rows, deadline_s)
+                    store.set_tracker_status(s, int(time.time()))
+            except Exception as e:      # other people's nodes: never kill the worker
+                print(f"[tracker] failed: {e}", file=sys.stderr)
+            time.sleep(max(60.0, prediction.next_read_at(time.time(), deadline_s, after_s=420) - time.time()))
+
+    t = threading.Thread(target=loop, name="tracker", daemon=True)
+    t.start()
+    return t
+
+
 def start_price_sampler(client, store: Store, interval: int) -> threading.Thread:
     """Sample the market on its own timer, in the background.
 
@@ -682,6 +718,9 @@ def main() -> int:
         if os.environ.get("QDR_PREDICTION", "1") != "0":
             start_prediction_reader(client, store)
             print("           the core's official prediction count read after every deadline")
+            if os.environ.get("QDR_TRACKER", "1") != "0":
+                start_tracker(store)
+                print("           the computors' warning signs read from the PRED_ANS logs every hour")
         if not args.no_price:
             start_price_sampler(client, store, args.price_interval)
             print(f"           market price polled every {args.price_interval}s "

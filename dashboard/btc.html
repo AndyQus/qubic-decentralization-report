@@ -457,7 +457,11 @@ body { background: var(--bg); }
 @media (max-width: 760px) { .slot .txt.pre-line { margin-top: -4px; } }
 #co-sum b { color: var(--text); font-family: var(--mono); }
 #co-sum .ov-chip.key { border-color: var(--accent); }
-#co-cmp, #co-rank, #l100-box { margin-top: 14px; }
+#co-cmp, #co-rank, #l100-box, #tr-net, #tr-box { margin-top: 14px; }
+.tr-flag { display: inline-block; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 0 8px; font-size: 11.5px; margin: 1px 4px 1px 0; font-family: var(--sans); white-space: nowrap; }
+.tr-more { margin-top: 10px; cursor: pointer; }
+#tr-box .hits td { white-space: nowrap; }
+#tr-net .note { margin-bottom: 16px; }
 .co-ah { display: inline-flex; gap: 6px; }
 .co-ah .bd-g { display: inline-grid; }
 .co-ah .bd-g.final { border-style: solid; border-color: var(--text); }
@@ -732,6 +736,22 @@ body { background: var(--bg); }
     <p class="note" id="l100-note"></p>
   </section>
 
+  <!-- ── The computors' warning signs (CFB, 2026-12-23; docs/CONCEPT_BTC_TRACKER) ── -->
+  <section class="card" id="tr-card">
+    <div class="ov-head">
+      <h2 data-i18n="trTitle">Warning signs</h2>
+      <div class="qs-seg ov-seg" id="tr-filter">
+        <button data-f="flagged" data-i18n="trFlagged">With a note</button><button data-f="all" data-i18n="trAll">All</button>
+      </div>
+    </div>
+    <p class="desc" data-i18n="trDesc">Come-from-Beyond: the core will not stop cheating, explorers should filter out cheaters. This panel shows what public data can show: does a computor train, does it get better, does it answer with a weak network — and for the whole network, whether answers handed in late or records of the last hours tell anything. Warning signs, never a verdict.</p>
+    <div class="ov-sum" id="tr-sum"></div>
+    <div id="tr-net"></div>
+    <div id="tr-box"><div class="skel head"></div><div class="skel"></div><div class="skel"></div></div>
+    <p class="note" id="tr-note"></p>
+    <p class="note"><a data-doc="CONCEPT_BTC_TRACKER" target="_blank" rel="noreferrer" data-i18n="trDoc">How this is computed (concept)</a></p>
+  </section>
+
   <!-- ── The tape ─────────────────────────────────────────────────────── -->
   <section class="card">
     <h2 data-i18n="tapeTitle">Hour by hour</h2>
@@ -913,6 +933,26 @@ body { background: var(--bg); }
       coQual: "{q} qualified ({c} candidates) · {a} answered", coQualEv: " Pushed out so far this epoch: {e} candidates.", coQualTip: "Identities that have qualified for the prediction — computors and candidates (miners without a computor seat). From epoch 243 any accepted solution of a computor qualifies; in epoch 242 it needed at most 3504 errors. From epoch 245 (core v1.318.0) a candidate needs at most 4100 errors, and when the candidates' places in the core's table are full, a better candidate pushes out the worst one, which loses its counted hours; this page then counts it only up to its last hour in the table.{ev} And how many of the identities asked the node answered for at the last read.",
       coCmpTitle: "Ours and the core's, on the same hours",
       coRowOurs: "This page (before the hour) · {n} h", coRowVote: "Computor vote (core deadline)", coRowLead: "Official #1 (core deadline)",
+      trTitle: "Warning signs", trFlagged: "With a note", trAll: "All",
+      trDesc: "Come-from-Beyond: the core will not stop cheating, explorers should filter out cheaters. This panel shows what public data can show: does a computor train, does it get better, does it answer with a weak network — and for the whole network, whether answers handed in late or records of the last hours tell anything. Warning signs, never a verdict.",
+      trDoc: "How this is computed (concept)",
+      trEmpty: "No hours read from the logs yet this epoch.",
+      trSumFlag: "Computors with a note: {p} of {n}",
+      trSumHours: "Epoch {e} · {p} hours read",
+      trSumMissing: "{n} hours missing",
+      trSumWeak: "Weak network: {p}", trSumIdle: "No new solution in 24 h: {p}", trSumResent: "Old network sent again: {p}",
+      trFreshTitle: "Fresh against old (whole network, this epoch)",
+      trFreshH: "Answer fixed", trRight: "Right", trAnswers: "Answers",
+      trFresh: "in the hour before the deadline", trMid: "1 to 23 hours before", trOld: "24 hours or more before",
+      trFreshNote: "If someone picked answers from outside the network (a chart, a bot, the leader), late answers would be right more often. Always up on the same hours: {u}.",
+      trStreakTitle: "Streak test: do the best of the last hours stay right?",
+      trStreakH: "Window", trHours: "Hours", trTop: "Best 1 %, next hour right", trUp: "Always up",
+      trStreakNote: "For every hour, the identities with the most right hours over the window — only hours known at the deadline — and whether they got the next hour right. Around 50 % means a record over that window tells nothing about the next hour. Come-from-Beyond: \"It's still unclear how long winning streaks are, 4 hours? 2 days?\"",
+      trHId: "Computor", trHNet: "Error now", trHBest: "Best error (24 h ago)", trHSols: "Solutions 24 h", trHNets: "New networks 24 h (as before)", trHNotes: "Notes",
+      trFlag_weak_net: "answers with more than {k} errors", trFlag_no_new_24h: "no new solution in 24 h", trFlag_resent: "old network sent again",
+      trNone: "No computor has a note.",
+      trMore: "Show all {n}",
+      trNote: "From the core's own logs (PRED_ANS): for every hour, the answer each identity had at the deadline and the solution behind it. Hit rates over the last 24, 48 and 100 counted hours, not the whole epoch: over a week a single model is near 50 % (Come-from-Beyond). An hour without an answer counts as wrong. \"Error now\": the errors of the network that answered last; above {k} a candidate's network would not be allowed to answer (v1.318.0). New networks are seen at our reads every half hour; \"as before\" means its answers for every open hour were the same as the previous network's. The first 24 hours of an epoch are pretraining and counted like everywhere on this page. A note is a warning sign, not proof: where a network's answers come from cannot be seen. This panel changes nothing in the calls or the other panels.",
       lhTitle: "The last 100 hours",
       lhDesc: "The networks are retrained during an epoch, so a hit rate over the whole epoch mixes old and new networks. Here only the last 100 counted hours count. Computors and candidates, best first.",
       lhRange: "{n} of {w} hours so far · {a} – {b}",
@@ -1076,6 +1116,26 @@ body { background: var(--bg); }
       coQual: "{q} qualifiziert ({c} Kandidaten) · {a} geantwortet", coQualEv: " Bisher in dieser Epoche verdrängt: {e} Kandidaten.", coQualTip: "Identitäten, die sich für die Vorhersage qualifiziert haben — Computoren und Kandidaten (Miner ohne Computor-Platz). Ab Epoche 243 qualifiziert jede angenommene Lösung eines Computors; in Epoche 242 brauchte es höchstens 3504 Fehler. Ab Epoche 245 (Core v1.318.0) braucht ein Kandidat höchstens 4100 Fehler, und sind die Plätze der Kandidaten in der Tabelle des Cores voll, verdrängt ein besserer Kandidat den schlechtesten, der dabei seine gezählten Stunden verliert; diese Seite zählt ihn dann nur bis zu seiner letzten Stunde in der Tabelle.{ev} Dazu, für wie viele der gefragten Identitäten die Node beim letzten Lesen geantwortet hat.",
       coCmpTitle: "Unsere und die des Cores, auf denselben Stunden",
       coRowOurs: "Diese Seite (vor der Stunde) · {n} Std.", coRowVote: "Computor-Abstimmung (Frist des Cores)", coRowLead: "Offizielle Nr. 1 (Frist des Cores)",
+      trTitle: "Warnzeichen", trFlagged: "Mit Hinweis", trAll: "Alle",
+      trDesc: "Come-from-Beyond: Der Core wird Schummeln nicht verhindern, die Explorer sollen Schummler herausfiltern. Dieses Panel zeigt, was öffentliche Daten zeigen können: Trainiert ein Computor, wird er besser, antwortet er mit einem schwachen Netz — und für das ganze Netz, ob spät abgegebene Antworten oder die Bilanz der letzten Stunden etwas aussagen. Warnzeichen, nie ein Urteil.",
+      trDoc: "Wie das berechnet wird (Konzept)",
+      trEmpty: "In dieser Epoche wurden noch keine Stunden aus den Logs gelesen.",
+      trSumFlag: "Computors mit Hinweis: {p} von {n}",
+      trSumHours: "Epoche {e} · {p} Stunden gelesen",
+      trSumMissing: "{n} Stunden fehlen",
+      trSumWeak: "Schwaches Netz: {p}", trSumIdle: "Keine neue Lösung in 24 h: {p}", trSumResent: "Altes Netz erneut geschickt: {p}",
+      trFreshTitle: "Frisch gegen alt (ganzes Netz, diese Epoche)",
+      trFreshH: "Antwort stand fest", trRight: "Richtig", trAnswers: "Antworten",
+      trFresh: "in der Stunde vor dem Annahmeschluss", trMid: "1 bis 23 Stunden vorher", trOld: "24 Stunden oder länger vorher",
+      trFreshNote: "Würde jemand Antworten von außerhalb des Netzes aussuchen (Chart, Bot, Spitzenreiter), lägen späte Antworten öfter richtig. Immer hoch auf denselben Stunden: {u}.",
+      trStreakTitle: "Strähnen-Test: Bleiben die Besten der letzten Stunden richtig?",
+      trStreakH: "Fenster", trHours: "Stunden", trTop: "Beste 1 %, nächste Stunde richtig", trUp: "Immer hoch",
+      trStreakNote: "Für jede Stunde die Identitäten mit den meisten richtigen Stunden im Fenster — nur Stunden, die beim Annahmeschluss bekannt waren — und ob sie die nächste Stunde richtig hatten. Um 50 % heißt: Die Bilanz über dieses Fenster sagt nichts über die nächste Stunde. Come-from-Beyond: „It's still unclear how long winning streaks are, 4 hours? 2 days?“",
+      trHId: "Computor", trHNet: "Fehler jetzt", trHBest: "Bester Fehler (vor 24 h)", trHSols: "Lösungen 24 h", trHNets: "Neue Netze 24 h (wie vorher)", trHNotes: "Hinweise",
+      trFlag_weak_net: "antwortet mit mehr als {k} Fehlern", trFlag_no_new_24h: "keine neue Lösung in 24 h", trFlag_resent: "altes Netz erneut geschickt",
+      trNone: "Kein Computor hat einen Hinweis.",
+      trMore: "Alle {n} zeigen",
+      trNote: "Aus den eigenen Logs des Cores (PRED_ANS): für jede Stunde die Antwort, die jede Identität beim Annahmeschluss hatte, und die Lösung dahinter. Trefferquoten über die letzten 24, 48 und 100 gezählten Stunden, nicht über die ganze Epoche: Über eine Woche liegt ein einzelnes Modell bei etwa 50 % (Come-from-Beyond). Eine Stunde ohne Antwort zählt als falsch. „Fehler jetzt“: die Fehler des Netzes, das zuletzt geantwortet hat; über {k} dürfte das Netz eines Kandidaten nicht antworten (v1.318.0). Neue Netze sehen wir bei unseren Abfragen jede halbe Stunde; „wie vorher“ heißt, seine Antworten für alle offenen Stunden waren dieselben wie beim vorigen Netz. Die ersten 24 Stunden einer Epoche sind Vortraining und zählen wie überall auf dieser Seite. Ein Hinweis ist ein Warnzeichen, kein Beweis: Woher die Antworten eines Netzes kommen, sieht man nicht. Dieses Panel ändert nichts an den Tipps und den anderen Panels.",
       lhTitle: "Die letzten 100 Stunden",
       lhDesc: "Die Netze werden während einer Epoche neu trainiert, deshalb mischt eine Trefferquote über die ganze Epoche alte und neue Netze. Hier zählen nur die letzten 100 gezählten Stunden. Computors und Kandidaten, die besten zuerst.",
       lhRange: "{n} von {w} Stunden bisher · {a} – {b}",
@@ -1652,7 +1712,7 @@ body { background: var(--bg); }
     renderStatus();
     if (!D) return;
     setLoading(false);
-    renderKpis(); renderNext(); renderDay(); renderBoard(); renderCore(); renderLast100(); renderTape(); renderRecord(); renderHits();
+    renderKpis(); renderNext(); renderDay(); renderBoard(); renderCore(); renderLast100(); renderTracker(); renderTape(); renderRecord(); renderHits();
   }
 
   /* ── The best computors ────────────────────────────────────────────
@@ -1870,6 +1930,86 @@ body { background: var(--bg); }
     box.innerHTML = h + "</tbody></table></div>";
     note.textContent = t("lhNote");
   }
+
+  /* ── The computors' warning signs (qdr/tracker.py) ───────────────────
+     Per computor: hit rates over the last 24/48/100 counted hours, the
+     error of the network answering now, its best error now and 24 hours
+     ago, its solutions and new networks in the last 24 hours, and notes.
+     For the whole network: fresh against old, and the streak test. */
+  var TR = { filter: null, all: false };
+  function renderTracker() {
+    var T = (D && D.tracker) || null, sum = $("tr-sum"), net = $("tr-net"), box = $("tr-box"), note = $("tr-note");
+    if (!box) return;
+    var pc = function (v) { return v == null ? "–" : (Math.round(v * 1000) / 10).toLocaleString(locale()) + " %"; };
+    var k = T && T.candidate_threshold ? fmtInt(T.candidate_threshold) : "4100";
+    note.textContent = t("trNote", { k: k });
+    if (!T || !T.judged) {
+      sum.innerHTML = ""; net.innerHTML = "";
+      box.innerHTML = '<div class="bd-empty">' + esc(t("trEmpty")) + "</div>";
+      return;
+    }
+    var chip = function (txt, tip) { return '<span class="ov-chip"' + (tip ? ' title="' + esc(tip) + '"' : "") + ">" + txt + "</span>"; };
+    var fill = function (key, vars, v) { return esc(t(key, Object.assign({ p: "\u0000" }, vars))).replace("\u0000", "<b>" + esc(v) + "</b>"); };
+    var rows = T.computors || [], fc = T.flag_counts || {};
+    sum.innerHTML = chip(fill("trSumFlag", { n: fmtInt(rows.length) }, fmtInt(T.flagged || 0))) +
+      chip(fill("trSumWeak", {}, fmtInt(fc.weak_net || 0)), t("trFlag_weak_net", { k: k })) +
+      chip(fill("trSumIdle", {}, fmtInt(fc.no_new_24h || 0))) +
+      chip(fill("trSumResent", {}, fmtInt(fc.resent || 0))) +
+      chip(fill("trSumHours", { e: T.epoch }, fmtInt(T.hours_read))) +
+      (T.missing ? chip(esc(t("trSumMissing", { n: fmtInt(T.missing) }))) : "");
+    // whole network
+    var h = "";
+    var F = T.fresh || {};
+    if (F.fresh) {
+      h += '<div class="dr-title">' + esc(t("trFreshTitle")) + '</div><div class="hits-wrap"><table class="hits"><thead><tr><th>' +
+        esc(t("trFreshH")) + "</th><th>" + esc(t("trRight")) + "</th><th>" + esc(t("trAnswers")) + "</th></tr></thead><tbody>";
+      [["fresh", "trFresh"], ["mid", "trMid"], ["old", "trOld"]].forEach(function (b) {
+        var x = F[b[0]] || {};
+        h += "<tr><td>" + esc(t(b[1])) + "</td><td>" + pc(x.rate) + "</td><td>" + fmtInt(x.answers) + "</td></tr>";
+      });
+      h += '</tbody></table></div><p class="note">' + esc(t("trFreshNote", { u: pc(T.always_up) })) + "</p>";
+    }
+    if ((T.streak || []).length) {
+      h += '<div class="dr-title">' + esc(t("trStreakTitle")) + '</div><div class="hits-wrap"><table class="hits"><thead><tr><th>' +
+        esc(t("trStreakH")) + "</th><th>" + esc(t("trTop")) + "</th><th>" + esc(t("trUp")) + "</th><th>" + esc(t("trHours")) + "</th></tr></thead><tbody>";
+      T.streak.forEach(function (x) {
+        h += "<tr><td>" + fmtInt(x.window_h) + " h</td><td>" + pc(x.rate) + "</td><td>" + pc(x.always_up) + "</td><td>" + fmtInt(x.hours) + "</td></tr>";
+      });
+      h += '</tbody></table></div><p class="note">' + esc(t("trStreakNote")) + "</p>";
+    }
+    net.innerHTML = h;
+    // per computor
+    if (TR.filter == null) TR.filter = T.flagged ? "flagged" : "all";
+    document.querySelectorAll("#tr-filter button").forEach(function (b) { b.classList.toggle("active", b.dataset.f === TR.filter); });
+    var list = TR.filter === "flagged" ? rows.filter(function (r) { return (r.flags || []).length; }) : rows;
+    if (!list.length) { box.innerHTML = '<div class="bd-empty">' + esc(t("trNone")) + "</div>"; return; }
+    var shown = TR.all ? list : list.slice(0, 50);
+    var rate = function (x) { return x && x[1] ? '<span title="' + esc(fmtInt(x[0]) + "/" + fmtInt(x[1])) + '">' + pc(x[0] / x[1]) + "</span>" : "–"; };
+    var w = T.rate_windows || [24, 48, 100];
+    var b = '<div class="hits-wrap"><table class="hits"><thead><tr><th>' + esc(t("trHId")) + "</th>" +
+      w.map(function (x) { return "<th>" + fmtInt(x) + " h</th>"; }).join("") + "<th>" + esc(t("trHNet")) + "</th><th>" +
+      esc(t("trHBest")) + "</th><th>" + esc(t("trHSols")) + "</th><th>" + esc(t("trHNets")) + "</th><th>" + esc(t("trHNotes")) +
+      "</th></tr></thead><tbody>";
+    shown.forEach(function (r) {
+      var id = r.identity || "", short = id.slice(0, 5) + "…" + id.slice(-4);
+      b += '<tr><td><a class="co-id" href="https://explorer.qubic.org/network/address/' + esc(id) +
+        '" target="_blank" rel="noreferrer" title="' + esc(id) + '">' + esc(short) + "</a></td>" +
+        w.map(function (x) { return "<td>" + rate((r.rates || {})[String(x)]) + "</td>"; }).join("") +
+        "<td>" + fmtInt(r.net_error) + "</td><td>" + fmtInt(r.best) + (r.best_24h_ago != null ? " (" + fmtInt(r.best_24h_ago) + ")" : "") +
+        "</td><td>" + fmtInt(r.solutions_24h) + "</td><td>" + fmtInt(r.nets_24h) + (r.nets_24h ? " (" + fmtInt(r.same_24h) + ")" : "") +
+        "</td><td>" + (r.flags || []).map(function (f) { return '<span class="tr-flag">' + esc(t("trFlag_" + f, { k: k })) + "</span>"; }).join("") +
+        "</td></tr>";
+    });
+    b += "</tbody></table></div>";
+    if (!TR.all && list.length > shown.length)
+      b += '<button type="button" class="ov-chip tr-more" id="tr-more">' + esc(t("trMore", { n: fmtInt(list.length) })) + "</button>";
+    box.innerHTML = b;
+    var more = $("tr-more");
+    if (more) more.addEventListener("click", function () { TR.all = true; renderTracker(); });
+  }
+  document.querySelectorAll("#tr-filter button").forEach(function (btn) {
+    btn.addEventListener("click", function () { TR.filter = btn.dataset.f; TR.all = false; renderTracker(); });
+  });
 
   /* ── The last 24 hours ─────────────────────────────────────────────
      BTC's hourly closes as one line, in the style of the price page's flow
@@ -2408,7 +2548,7 @@ body { background: var(--bg); }
   /* ── Changes ──────────────────────────────────────────────────────
      Community requests and our own adaptations (who: "self"). Kept in
      step with README.md ("BTC page: changes") and
-     docs/CONCEPT_BTC_RANKING sections 1, 12-15. Oldest first. */
+     docs/CONCEPT_BTC_RANKING sections 1, 12-15 and docs/CONCEPT_BTC_TRACKER. Oldest first. */
   var CHANGES = [
     { d: "2026-11-24", who: "Come-from-Beyond", v: "v0.17.0",
       en: ["Asked that the call come from the network that predicts best, not the best score.",
@@ -2477,7 +2617,12 @@ body { background: var(--bg); }
       en: ["Epoch 245 runs on qubic/core v1.318.0. Three changes concern this page: (1) the networks compute differently — each step now updates the neurons one after another, so a neuron already sees the new value of a neighbour with a lower number (PR #1109); (2) a candidate's network answers only with at most 4100 errors (computors still 8760); (3) when the candidates' places are full, a better candidate pushes out the worst one, which loses its counted hours (PR #1113). Without (1), the page would have shown no call from the epoch change on, as in epoch 244.",
            "Adapted: the network rebuild (tools/replayer) follows the new rule and again matches qubic/core's own reference values exactly. The page names the candidates' threshold, and a candidate that was pushed out is counted only up to its last hour in the core's table — the hours before stay as they were. Our call rule, the official count and the panels are otherwise unchanged."],
       de: ["Epoche 245 läuft auf qubic/core v1.318.0. Drei Änderungen betreffen diese Seite: (1) Die Netze rechnen anders — jeder Schritt aktualisiert die Neuronen jetzt nacheinander, ein Neuron sieht also schon den neuen Wert eines Nachbarn mit kleinerer Nummer (PR #1109); (2) das Netz eines Kandidaten antwortet nur noch mit höchstens 4100 Fehlern (Computoren weiter 8760); (3) sind die Plätze der Kandidaten voll, verdrängt ein besserer Kandidat den schlechtesten, der dabei seine gezählten Stunden verliert (PR #1113). Ohne (1) hätte die Seite ab dem Epochenwechsel keinen Tipp gezeigt, wie in Epoche 244.",
-           "Angepasst: Der Nachbau der Netze (tools/replayer) folgt der neuen Regel und trifft wieder genau die Referenzwerte von qubic/core. Die Seite nennt die Schwelle der Kandidaten, und ein verdrängter Kandidat zählt nur bis zu seiner letzten Stunde in der Tabelle des Cores — die Stunden davor bleiben, wie sie waren. Unsere Tipp-Regel, die offizielle Zählung und die Panels sind sonst unverändert."] }
+           "Angepasst: Der Nachbau der Netze (tools/replayer) folgt der neuen Regel und trifft wieder genau die Referenzwerte von qubic/core. Die Seite nennt die Schwelle der Kandidaten, und ein verdrängter Kandidat zählt nur bis zu seiner letzten Stunde in der Tabelle des Cores — die Stunden davor bleiben, wie sie waren. Unsere Tipp-Regel, die offizielle Zählung und die Panels sind sonst unverändert."] },
+    { d: "2026-12-23", who: "Come-from-Beyond · MrUnHappyX", v: "v0.23.0",
+      en: ["MrUnHappyX asked how cheating computors are to be stopped. CFB: \"Don't need to prevent cheating, BPP explorers should filter out cheaters\" — \"We cannot include anti-cheat into core code\". Later: over a whole week a single model is near 50 %; \"It's still unclear how long winning streaks are, 4 hours? 2 days?\"",
+           "Built: a panel of its own, \"Warning signs\", from the core's PRED_ANS logs — per computor its hit rates over 24/48/100 hours, the error of the network answering now, whether it got better, its new solutions and networks, and notes; for the whole network fresh against old answers and a streak test. Warning signs, never a verdict; nothing else on the page changes. Epoch 244: fresh 50.5 %, a day ahead 49.5 %; no streak carried into the next hour."],
+      de: ["MrUnHappyX fragte, wie schummelnde Computors gestoppt werden. CFB: „Don't need to prevent cheating, BPP explorers should filter out cheaters“ — „We cannot include anti-cheat into core code“. Später: Über eine ganze Woche liegt ein einzelnes Modell bei etwa 50 %; „It's still unclear how long winning streaks are, 4 hours? 2 days?“",
+           "Umgesetzt: ein eigenes Panel „Warnzeichen“ aus den PRED_ANS-Logs des Cores — pro Computor die Trefferquoten über 24/48/100 Stunden, die Fehler des Netzes, das gerade antwortet, ob er besser wurde, seine neuen Lösungen und Netze, dazu Hinweise; für das ganze Netz frische gegen alte Antworten und ein Strähnen-Test. Warnzeichen, nie ein Urteil; sonst ändert sich nichts auf der Seite. Epoche 244: frisch 50,5 %, einen Tag vorher 49,5 %; keine Strähne trug in die nächste Stunde."] }
   ];
   function renderChanges() {
     var box = $("ch-list");

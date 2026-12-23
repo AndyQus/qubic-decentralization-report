@@ -163,6 +163,31 @@ Tipps, nie vermischt:
 Eine Antwort des Cores muss seit Epoche 243 **60 Minuten vor Ende** ihrer Stunde feststehen, also bevor
 die Bewegung beginnt. Die eigenen Tipps der Seite stehen noch früher fest.
 
+### Warnzeichen
+
+Der Core verhindert Schummeln nicht; laut Come-from-Beyond sollen Explorer Schummler herausfiltern. Das
+Panel **Warnzeichen** zeigt, was die öffentlichen Daten dazu hergeben. Es ist kein Urteil: Woher die
+Antworten eines Netzes kommen, lässt sich nicht beweisen.
+
+- **Oben (Chips):** wie viele Computors einen Hinweis haben, nach Art aufgeteilt, und wie viele Stunden
+  der Epoche gelesen sind.
+- **Frisch gegen alt:** wie oft Antworten richtig waren, die erst in der Stunde vor dem Annahmeschluss
+  kamen, verglichen mit Antworten, die 1–23 bzw. mindestens 24 Stunden vorher feststanden. Würde jemand
+  seine Antwort von außen aussuchen (Chart, Bot, Spitzenreiter), lägen die frischen deutlich höher.
+- **Strähnen-Test:** Bleiben die Identitäten, die in den letzten 4, 12, 24, 48 oder 100 Stunden am besten
+  waren, in der nächsten Stunde richtig? Werte um 50 % heißen: Die Bilanz sagt nichts über die nächste
+  Stunde.
+- **Tabelle pro Computor:** Trefferquote über 24, 48 und 100 Stunden (Maus auf die Zahl: richtige von
+  gezählten Stunden), die Fehler des Netzes, das gerade antwortet, der beste Fehler jetzt und vor 24
+  Stunden, Lösungen und neue Netze der letzten 24 Stunden. Umschalter oben rechts: nur Computors mit
+  Hinweis oder alle.
+- **Hinweise:** *antwortet mit mehr als 4100 Fehlern* (so ein Netz dürfte ein Kandidat nicht nutzen),
+  *keine neue Lösung in 24 h*, *altes Netz erneut geschickt* (ein neues Netz, das für alle offenen Stunden
+  dieselben Antworten gibt wie das vorige).
+
+Die Zahlen werden nach jeder Stunde aus den Logs neu gerechnet. Nach einem Neustart des Servers liest er
+die ganze laufende Epoche nach (etwa 25 Minuten). „Neue Netze“ sieht er erst ab dem Neustart.
+
 ### Änderungen
 
 Ganz unten steht die Karte **Änderungen**: was in der Community gewünscht wurde, was die Seite von sich
@@ -223,6 +248,8 @@ Per Pull Request im GitHub-Repository; der Link „GitHub“ steht unten auf der
 | **Tipp (Call)** | Die Richtung, die ein Netz für eine kommende Stunde ausgibt: ▲ rauf, ▼ runter, ? Enthaltung. |
 | **Trefferquote** | Richtige Tipps geteilt durch gewertete Tipps. 50 % entspricht einem Münzwurf. |
 | **Offizielle Zählung** | Die eigene Zählung des Qubic-Cores, nach der die Computor-Plätze vergeben werden. |
+| **Warnzeichen** | Ein Hinweis aus öffentlichen Daten, dass ein Computor nicht trainiert, sich nicht verbessert oder mit einem schwachen Netz antwortet. Kein Beweis für Schummeln. |
+| **Frisch / alt** | Eine Antwort ist frisch, wenn ihre Lösung in der Stunde vor dem Annahmeschluss kam, alt, wenn sie mindestens 24 Stunden vorher feststand. |
 | **Vortraining** | Die ersten 24 Stunden einer Epoche, in denen die Netze noch nicht als Vorhersage gemeint sind. |
 | **Burn** | QU, die dauerhaft vernichtet werden. |
 | **Nakamoto-Koeffizient** | Die kleinste Zahl von Slots, die zusammen ein Drittel des Umsatzes kontrollieren. |
