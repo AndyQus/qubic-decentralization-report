@@ -371,3 +371,78 @@ def test_view_carries_the_last_100_hours(tmp_path):
     L = v["last100"]
     assert L["hours"] == 4 and L["window_h"] == 100
     assert [(r["correct"], r["hours"]) for r in L["ranking"]] == [(4, 4), (0, 4)]
+
+
+# -- v1.318.0 (epoch 245): the candidates' threshold and eviction -------------------
+
+def test_candidate_threshold_follows_the_core_release():
+    from qdr import antnode
+    assert antnode.candidate_threshold(244, 8760) == 8760      # one threshold for both groups
+    assert antnode.candidate_threshold(245, 8760) == 4100      # v1.318.0, PR #1113
+    assert antnode.candidate_threshold(None, 8760) == 8760
+
+
+def _read_245(monkeypatch, store, replies_by_pk, candidates, computors=(), now=5):
+    from qdr import antnode
+    monkeypatch.setattr(antnode, "query_prediction_phase", lambda ip, timeout=5.0: {
+        "phase": "prediction", "first_hour": FIRST, "deadline_s": DL316, "threshold": 8760, "source_ip": ip})
+
+    class Ctx:
+        epoch = 245
+    monkeypatch.setattr(antnode, "query_epoch_context", lambda ip, timeout=5.0: Ctx())
+    asked = []
+
+    def ids(ips, pks):
+        asked.extend(pks)
+        return {pk: replies_by_pk(pk) for pk in pks}
+    monkeypatch.setattr(antnode, "query_prediction_identities", ids)
+    got = prediction.read(store, ["1.2.3.4"], lambda e: [antask.identity_from_pubkey(p) for p in computors],
+                          now=now, candidates=lambda e: list(candidates))
+    return got, asked
+
+
+def _reply(qualified):
+    return {"qualified": qualified, "first_hour": FIRST if qualified else None, "hours": 0, "correct": 0,
+            "solution": None, "base_hour": BASE, "answers": answers({})}
+
+
+def test_an_evicted_candidate_is_marked_and_still_asked(monkeypatch, tmp_path):
+    store = Store(str(tmp_path / "q.db"))
+    comp, cand = "11" * 32, "22" * 32
+    t0 = antask.hour_at(FIRST + 5) - DL316 + 90          # read just after hour FIRST+5 closed
+    _read_245(monkeypatch, store, lambda pk: _reply(True), [cand], [comp], now=t0)
+    # later the candidate is gone from the core's table -- and from our list of best solutions
+    got, asked = _read_245(monkeypatch, store, lambda pk: _reply(pk == comp), [], [comp], now=t0 + 7200)
+    assert cand in asked                                  # still asked: only its reply tells
+    assert got["evicted"] == 1
+    rows = {r["pubkey"]: r for r in store.prediction_identities(245)}
+    assert rows[cand]["evicted_after"] == FIRST + 5        # the last hour closed at its last good read
+    assert rows[comp]["evicted_after"] is None
+    # an evicted candidate is not asked again
+    _, asked = _read_245(monkeypatch, store, lambda pk: _reply(pk == comp), [], [comp], now=t0 + 9000)
+    assert cand not in asked
+
+
+def test_nothing_is_marked_when_a_computor_drops_out(monkeypatch, tmp_path):
+    """Computors are never evicted: a node that reports one unqualified is not trusted."""
+    store = Store(str(tmp_path / "q.db"))
+    comp, cand = "11" * 32, "22" * 32
+    _read_245(monkeypatch, store, lambda pk: _reply(True), [cand], [comp])
+    got, _ = _read_245(monkeypatch, store, lambda pk: _reply(False), [cand], [comp], now=99)
+    assert got["evicted"] == 0
+    assert all(r["evicted_after"] is None for r in store.prediction_identities(245))
+
+
+def test_an_evicted_candidate_takes_no_part_after_its_last_hour():
+    hours = list(range(FIRST, FIRST + 6))
+    tg = targets({h: 1 for h in hours})
+    counted = prediction._counted(tg)
+    r = dict(row("c", answers({h: 1 for h in hours})), computor=0, evicted_after=FIRST + 2)
+    c = prediction.Counters(r, tg, counted)
+    assert c.before(FIRST + 3) == (3, 3)
+    assert c.before(FIRST + 6) == (3, 3)                 # no counted hours after the eviction
+    assert prediction.answer(r, FIRST + 2) == 1
+    assert prediction.answer(r, FIRST + 3) is None
+    late = antask.hour_at(FIRST + 9)
+    t = prediction.tally([dict(r, read_at=late)], FIRST + 4, {"c": c}, DL316, final_only=True, counted=counted)
+    assert t["candidates"] == 0 and t["leader24"] is None

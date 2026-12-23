@@ -107,7 +107,7 @@ views).
 ## Repository layout
 
 ```
-docs/         Concept, data-source mapping, API spec
+docs/         Concept, data-source mapping, API spec, CORE_RELEASES (what changed per qubic/core release)
 api/          The service that serves the computed report (JSON)
 analysis/     Revenue-metrics and clustering engines
 data/         Cached raw pulls (data/raw), the store (qdr.db) + the self-reporting registry
@@ -515,7 +515,12 @@ gap in the curve is a gap in the measurement, and is shown as one.
 What people asked for in the Qubic community (Discord), what the page adapted on its own (for
 example to a new qubic/core release; "Who" is then "This page"), and what came of it, oldest first. The same
 list is at the bottom of the BTC page, in both languages. The reasons, with the quotes, are in
-`docs/CONCEPT_BTC_RANKING.md` / `.de.md` (sections 1, 12, 13, 14 and 15).
+`docs/CONCEPT_BTC_RANKING.md` / `.de.md` (sections 1, 12, 13, 14, 15 and 16).
+
+**Per qubic/core release:** [`docs/CORE_RELEASES.md`](docs/CORE_RELEASES.md) /
+[`.de.md`](docs/CORE_RELEASES.de.md) lists every core release since v1.314.0 — what changed in the
+core, what this page changed for it, which of our versions did it, and what is checked for every new
+release. Read it to see why the page was changed when.
 
 ### English
 
@@ -533,6 +538,8 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-09 | Come-from-Beyond | Asked whether the prediction can then be used only from Sunday to Wednesday: "Yes, because we reset models. But after IPO it will be deployed for permanent retraining." IPO date asked: "14th April" | Noted: the models start anew every epoch (Wednesday), and the 100-hour window is full from about Sunday. To be checked again after the IPO; no code change | – |
 | 2026-12-16 | This page (own adaptation) | Epoch 244 runs on qubic/core v1.317.1, which rebuilt the mining networks (PR #1104): 128 neurons instead of 1024, 2 neighbours instead of 3, every neuron starts at "unknown", neuron 0 is the output, only the wiring is mutated. Our rebuilt networks no longer matched the errors the nodes logged, so the page showed no call from the epoch change on (on purpose, rather than a wrong one) | The network rebuild (`tools/replayer`) follows v1.317.1 and again matches qubic/core's own reference values exactly. The official count, the vote and the 100-hour panel were not affected; the last hours before each epoch change still get no call (unchanged in the core) | v0.20.2 |
 | 2026-12-16 | Come-from-Beyond | Replying to our post that the page shows calls again in epoch 244: "First 24 hours are just pretraining" | The first 24 hours of each epoch are marked as "pretraining": under the calls at the top and in the hour-by-hour tape (amber edge). Still shown and counted in the hit rates as before | v0.21.0 |
+| 2026-12-23 | Come-from-Beyond | Heads-up for epoch 245: "next epoch we are testing a new design of Intelligent Tissue, your call selection methods may stop working" — "Even if they don't stop there may be a significant change in their efficiency" | Checked the same morning: the new design is qubic/core v1.318.0, released for epoch 245; the page was adapted before the epoch change (next row). Whether the hit rates change can only be seen in the data, from about Sunday | v0.22.0 |
+| 2026-12-23 | This page (own adaptation) | Epoch 245 runs on qubic/core v1.318.0: (1) each step now updates the neurons one after another, so a neuron already sees the new value of a lower-numbered neighbour (PR #1109); (2) a candidate's network answers only with at most 4100 errors, computors still 8760; (3) when the candidates' places are full, a better candidate pushes out the worst one, which loses its counted hours (PR #1113). Without (1) the page would have shown no call from the epoch change on | The network rebuild (`tools/replayer`) follows v1.318.0 and matches qubic/core's new reference values exactly; the page names the candidates' threshold; a pushed-out candidate counts only up to its last hour in the core's table, the hours before stay as they were. Details: `docs/CORE_RELEASES.md` | v0.22.0 |
 
 ### Deutsch
 
@@ -550,6 +557,8 @@ list is at the bottom of the BTC page, in both languages. The reasons, with the 
 | 2026-12-09 | Come-from-Beyond | Auf die Frage, ob man die Vorhersage dann nur von Sonntag bis Mittwoch nutzen kann: „Yes, because we reset models. But after IPO it will be deployed for permanent retraining.“ Auf die Frage nach dem IPO: „14th April“ | Vermerkt: Die Modelle beginnen jede Epoche (Mittwoch) neu, das 100-Stunden-Fenster ist ab etwa Sonntag voll. Nach dem IPO erneut prüfen; keine Code-Änderung | – |
 | 2026-12-16 | Diese Seite (eigene Anpassung) | Epoche 244 läuft auf qubic/core v1.317.1, das die Mining-Netze umgebaut hat (PR #1104): 128 statt 1024 Neuronen, 2 statt 3 Nachbarn, alle Neuronen starten bei „unbekannt“, Neuron 0 ist die Ausgabe, verändert wird nur noch die Verdrahtung. Unsere nachgebauten Netze passten nicht mehr zu den Fehlerwerten der Knoten, deshalb zeigte die Seite seit dem Epochenwechsel keinen Tipp (mit Absicht, statt eines falschen) | Der Nachbau der Netze (`tools/replayer`) folgt v1.317.1 und trifft wieder genau die Referenzwerte von qubic/core. Offizielle Zählung, Abstimmung und 100-Stunden-Panel waren nicht betroffen; die letzten Stunden vor jedem Epochenwechsel bekommen weiterhin keinen Tipp (im Core unverändert) | v0.20.2 |
 | 2026-12-16 | Come-from-Beyond | Als Antwort auf unseren Beitrag, dass die Seite in Epoche 244 wieder Tipps zeigt: „First 24 hours are just pretraining“ | Die ersten 24 Stunden jeder Epoche sind als „Vortraining“ markiert: unter den Tipps oben und im Stundenstreifen (oranger Rand). Weiterhin angezeigt und in den Trefferquoten gezählt wie bisher | v0.21.0 |
+| 2026-12-23 | Come-from-Beyond | Vorwarnung für Epoche 245: „next epoch we are testing a new design of Intelligent Tissue, your call selection methods may stop working“ — „Even if they don't stop there may be a significant change in their efficiency“ | Am selben Morgen geprüft: Das neue Design ist qubic/core v1.318.0, veröffentlicht für Epoche 245; die Seite wurde vor dem Epochenwechsel angepasst (nächste Zeile). Ob sich die Trefferquoten ändern, zeigen erst die Daten, etwa ab Sonntag | v0.22.0 |
+| 2026-12-23 | Diese Seite (eigene Anpassung) | Epoche 245 läuft auf qubic/core v1.318.0: (1) jeder Schritt aktualisiert die Neuronen jetzt nacheinander, ein Neuron sieht also schon den neuen Wert eines Nachbarn mit kleinerer Nummer (PR #1109); (2) das Netz eines Kandidaten antwortet nur noch mit höchstens 4100 Fehlern, Computoren weiter 8760; (3) sind die Plätze der Kandidaten voll, verdrängt ein besserer Kandidat den schlechtesten, der dabei seine gezählten Stunden verliert (PR #1113). Ohne (1) hätte die Seite ab dem Epochenwechsel keinen Tipp gezeigt | Der Nachbau der Netze (`tools/replayer`) folgt v1.318.0 und trifft die neuen Referenzwerte von qubic/core exakt; die Seite nennt die Schwelle der Kandidaten; ein verdrängter Kandidat zählt nur bis zu seiner letzten Stunde in der Tabelle des Cores, die Stunden davor bleiben, wie sie waren. Details: `docs/CORE_RELEASES.de.md` | v0.22.0 |
 
 ## Status
 

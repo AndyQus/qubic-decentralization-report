@@ -13,7 +13,7 @@
 #
 # Usage: sh build.sh [core-tag]   (needs git and clang++ >= 18)
 set -eu
-TAG="${1:-v1.317.1}"
+TAG="${1:-v1.318.0}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 git clone -q --depth 1 --branch "$TAG" https://github.com/qubic/core "$WORK/core"

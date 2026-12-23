@@ -123,7 +123,9 @@ static bool parseAnn(const std::string& h, Net& net)
 
 // The network's output trit for every emit from WINDOW_WIDTH on, `n` of them.
 // Same rollout as the core's scorer: every neuron starts at UNKNOWN, a tick on
-// which the output neuron is not UNKNOWN is an emit.
+// which the output neuron is not UNKNOWN is an emit. From v1.318.0 (PR #1109) a
+// tick updates the neurons in place in ascending index order: neuron k reads this
+// tick's value of a neighbour below it and the previous tick's value of the rest.
 static std::string calls(Miner& m, const Net& net, unsigned long long n)
 {
     toMiner(net, m);
@@ -134,11 +136,10 @@ static std::string calls(Miner& m, const Net& net, unsigned long long n)
     while (counter < want)
     {
         if (++ticks >= Params::maxNumberOfTicks * 2) break;     // a stalled clock: no call
-        memcpy(m.neuronPrev, m.neuronOut, P);
         for (unsigned long long k = 0; k < P; ++k)
         {
-            const unsigned long long t0 = m.neuronPrev[m.neighborIndices[k * 2 + 0]];
-            const unsigned long long t1 = m.neuronPrev[m.neighborIndices[k * 2 + 1]];
+            const unsigned long long t0 = m.neuronOut[m.neighborIndices[k * 2 + 0]];
+            const unsigned long long t1 = m.neuronOut[m.neighborIndices[k * 2 + 1]];
             m.neuronOut[k] = m.curLut[k * LUT_SIZE + (t0 + 3 * t1)];
         }
         if (m.neuronOut[Miner::outputNeuron] != Miner::TRIT_UNKNOWN)

@@ -60,6 +60,12 @@ Source: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
 > There is no control neuron and only the wiring is mutated. `tools/replayer` follows this from
 > v0.20.2 and again matches the core's reference values (`test/data/gt_ant_production.csv`).
 > Until then every rebuilt network of epoch 244 missed the logged error, and the page showed no call.
+>
+> **Since epoch 245 (qubic/core v1.318.0, 2026-12-23, PR #1109) a step updates the neurons in place:**
+> in ascending index order, so a neuron reads the new value of a neighbour with a lower index and the
+> previous value of one with a higher index (before, every neuron read the previous step only).
+> `tools/replayer` follows this from v0.22.0 and again matches the core's new reference values. Every
+> core release and what changed for this page: `docs/CORE_RELEASES.md`.
 
 - **Error** = number of wrong trits in the 8,760-hour frame. Fewer is better.
 - **Acceptance threshold** (epoch 240): 4,350 errors, i.e. just better than a coin toss.

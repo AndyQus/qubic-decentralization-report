@@ -58,9 +58,23 @@ PREDICTION_IDENTITY_SIZE = 24 + 168
 # hours. v1.315.0 (epoch 242): the first computor switches, ranked by accuracy
 # from 50 correct hours. v1.316.0 (epoch 243): unchanged here; the threshold
 # (8760) and the deadline (3600 s) changed, and both are in the reply itself.
+# v1.318.0 (epoch 245, PR #1113): a candidate's solution answers only with at most
+# BPP9000_PREDICTION_CANDIDATE_THRESHOLD (4100) errors; the reply's `threshold` is
+# the computors' one (8760), so the candidates' one must follow the core by hand.
+# Before epoch 245 both groups had the one threshold of the reply.
 PREDICTION_SWITCH_COMPUTORS = 1
 PREDICTION_MIN_CORRECT = 50
 PREDICTION_FIRST_EPOCH = 241
+PREDICTION_CANDIDATE_THRESHOLD = 4100
+PREDICTION_CANDIDATE_THRESHOLD_EPOCH = 245
+
+
+def candidate_threshold(epoch: int | None, threshold: int | None) -> int | None:
+    """The most errors a candidate's solution may have to answer in `epoch`:
+    4100 from epoch 245 (v1.318.0), before that the computors' `threshold`."""
+    if epoch is not None and int(epoch) >= PREDICTION_CANDIDATE_THRESHOLD_EPOCH:
+        return PREDICTION_CANDIDATE_THRESHOLD
+    return threshold
 
 # Fixed packed struct sizes, asserted in the core's own headers.
 EPOCH_CONTEXT_SIZE = 120
@@ -312,7 +326,9 @@ def query_price_series(ip: str, from_hour: int, count: int,
 
 def parse_prediction_phase(p: bytes) -> dict:
     """RespondPredictionPhase (24 bytes): switchTick (0 = training), switchFirstHour,
-    computorsQualified, threshold, deadlineSeconds, foldedDigest."""
+    computorsQualified, threshold, deadlineSeconds, foldedDigest. `threshold` is
+    the computors' one; from v1.318.0 candidates have their own
+    (candidate_threshold), which the reply does not carry."""
     if len(p) < PREDICTION_PHASE_SIZE:
         raise ValueError("short prediction phase reply")
     switch_tick, first_hour, qualified, threshold, deadline, digest = struct.unpack_from("<6I", p, 0)
@@ -526,6 +542,7 @@ def collect(peers: list[str] | None = None, attempts: int = 5) -> dict:
         for ip in order[:3]:
             prediction = query_prediction_phase(ip, timeout=5.0)
             if prediction is not None:
+                prediction["candidate_threshold"] = candidate_threshold(epoch_now, prediction.get("threshold"))
                 break
 
     bundle: dict = {

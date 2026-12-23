@@ -12,7 +12,7 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 FROM ubuntu:24.04 AS replayer
 RUN apt-get update && apt-get install -y --no-install-recommends clang-18 git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-ARG QUBIC_CORE_TAG=v1.317.1
+ARG QUBIC_CORE_TAG=v1.318.0
 COPY tools/replayer/ /src/
 RUN tr -d '\r' < /src/build.sh > /src/build.unix.sh && OUT=/qdr-replay sh /src/build.unix.sh "$QUBIC_CORE_TAG"
 

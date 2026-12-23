@@ -4,9 +4,18 @@ Since qubic/core v1.314.0 (epoch 241) a node counts every identity's BTC answers
 itself (core doc/ant_colony_mining.md 2.4a). Rules as of v1.316.0 (epoch 243):
 
   * the epoch switches from training to prediction once the first computor has
-    qualified; an identity qualifies with its first accepted solution (threshold
-    8760 errors, the whole frame; 3504 in epoch 242). Computors and candidates
-    qualify alike; the core ranks the two groups on their own;
+    qualified; an identity qualifies with its first accepted solution within its
+    threshold: 8760 errors, the whole frame, for a computor (3504 in epoch 242);
+    from v1.318.0 (epoch 245) 4100 for a candidate, before that the same as a
+    computor's. A solution above its threshold never answers. The core ranks the
+    two groups on their own;
+  * from v1.318.0 (epoch 245) a candidate can be evicted: when the candidate
+    entries are full, a new candidate with a strictly better solution takes the
+    entry of the worst one, which loses its answers and counted hours. Message 84
+    then no longer names it as qualified. Its last stored reply is dropped here
+    (see `read`), so it leaves the ranking and the 24-hour leader as it leaves
+    the core's table; should it come back, the core starts it as a new identity
+    with a new first hour, and so does this page;
   * for hour H (the move from H-1:00 to H:00, named by its end like every hour
     here) an identity's answer is its current network's output at the slot of H;
     every newer qualifying solution replaces the answers of the hours still open;
@@ -117,6 +126,11 @@ def read(store, peers: list[str], computors: Callable[[int], list[str]],
                 break
             keys[pk] = antask.identity_from_pubkey(pk)
             n += 1
+        # Every candidate stored as qualified is asked again, also one that fell
+        # out of the list above: only its reply can tell that it was evicted.
+        for r in store.prediction_identities(epoch):
+            if not is_computor(r) and r.get("evicted_after") is None and r["pubkey"] not in keys:
+                keys[r["pubkey"]] = r["identity"]
     first = phase["source_ip"]
     order = [first] + [ip for ip in peers[:6] if ip != first]
     replies = antnode.query_prediction_identities(order, list(keys))
@@ -130,9 +144,25 @@ def read(store, peers: list[str], computors: Callable[[int], list[str]],
                      "correct": r["correct"], "sol_tick": sol.get("tick"), "sol_index": sol.get("index"),
                      "base_hour": r["base_hour"], "answers": r["answers"], "computor": int(pk in seat)})
     store.put_prediction_read(epoch, phase, rows, len(keys), len(replies), read_at)
+    evicted = _evicted(store, epoch, replies, seat, deadline_s)
     return {"state": "read", "epoch": epoch, "queried": len(keys), "answered": len(replies),
             "qualified": len(rows), "candidates": sum(1 for r in rows if not r["computor"]),
-            "deadline_s": deadline_s}
+            "evicted": evicted, "deadline_s": deadline_s}
+
+
+def _evicted(store, epoch: int, replies: dict, seat: set, deadline_s: int) -> int:
+    """v1.318.0 (epoch 245): a candidate the node answers for but no longer
+    names as qualified was evicted from its table. Marks it (store) so that it
+    takes part only in the hours up to its last stored reply. A computor is
+    never evicted: if one known as qualified is reported unqualified, the
+    node's state cannot be trusted, and nothing is marked in this read."""
+    if epoch < antnode.PREDICTION_CANDIDATE_THRESHOLD_EPOCH:
+        return 0
+    known = {r["pubkey"]: r for r in store.prediction_identities(epoch)}
+    gone = [pk for pk, r in replies.items() if not r.get("qualified") and pk in known]
+    if any(pk in seat or is_computor(known[pk]) for pk in gone):
+        return 0
+    return store.mark_prediction_evicted(epoch, gone, deadline_s)
 
 
 def next_read_at(now: float, deadline_s: int = DEFAULT_DEADLINE_S, after_s: int = 90) -> float:
@@ -147,11 +177,20 @@ def next_read_at(now: float, deadline_s: int = DEFAULT_DEADLINE_S, after_s: int 
 # -- rebuilding the count ----------------------------------------------------------
 
 def answer(row: dict, hour: int) -> Optional[int]:
-    """The identity's answer for `hour` (0 down, 1 up, 2 none), None outside its slots."""
+    """The identity's answer for `hour` (0 down, 1 up, 2 none), None outside its
+    slots and after it was evicted (v1.318.0, candidates only)."""
+    if not taking_part(row, hour):
+        return None
     j = int(hour) - int(row["base_hour"]) - 1
     if j < 0 or j >= SLOTS or len(row["answers"]) < 2 * (j + 1):
         return None
     return int(row["answers"][2 * j:2 * j + 2], 16)
+
+
+def taking_part(row: dict, hour: int) -> bool:
+    """False for the hours after a candidate was evicted from the core's table."""
+    ev = row.get("evicted_after")
+    return ev is None or int(hour) <= int(ev)
 
 
 def deadline_at(hour: int, deadline_s: int) -> int:
@@ -190,6 +229,8 @@ class Counters:
         for h in counted:
             if h < int(row["first_hour"]):
                 continue
+            if not taking_part(row, h):
+                break
             a = answer(row, h)
             n += 1
             ok += 1 if a is not None and a == int(targets[h]["up"]) else 0
@@ -270,6 +311,7 @@ def last_window(rows: list[dict], ctrs: dict[str, "Counters"], closed: list[int]
     if not win or not rows:
         return out
     lo, hi = win[0], win[-1] + 1
+    rows = [r for r in rows if taking_part(r, win[-1])]   # an evicted candidate left the core's table
 
     def correct(r):
         c = ctrs[r["pubkey"]]
@@ -349,10 +391,13 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
     deadline_s = int(phase.get("deadline_s") or DEFAULT_DEADLINE_S)
     out = {"epoch": epoch, "phase": phase.get("phase"), "read_at": rd["read_at"], "queried": rd["queried"],
            "answered": rd["answered"], "qualified": rd["qualified"], "deadline_s": deadline_s,
-           "threshold": phase.get("threshold"), "min_correct": MIN_CORRECT, "first_hour": phase.get("first_hour"),
+           "threshold": phase.get("threshold"),
+           "candidate_threshold": antnode.candidate_threshold(epoch, phase.get("threshold")),
+           "min_correct": MIN_CORRECT, "first_hour": phase.get("first_hour"),
            "leader_window_h": LEADER_WINDOW_H}
     rows = store.prediction_identities(epoch) if phase.get("phase") == "prediction" else []
-    out["candidates"] = sum(1 for r in rows if not is_computor(r))
+    out["candidates"] = sum(1 for r in rows if not is_computor(r) and r.get("evicted_after") is None)
+    out["evicted"] = sum(1 for r in rows if r.get("evicted_after") is not None)
     if not rows:
         return dict(out, ranking=[], hours=[], open=[], stats=None, check=None)
 

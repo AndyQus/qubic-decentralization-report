@@ -731,3 +731,47 @@ each with the quote as tooltip. The window is computed in the page from the epoc
 (Wednesday 12:00 UTC = `epoch.ends_at` − 7 days) to 24 hours later; an hour belongs to it if it starts
 inside. **Deliberately not changed:** the hours are still shown, called and counted in every hit rate,
 the official count and the panels; it is a mark, not a filter.
+
+## 16. Core v1.318.0, epoch 245: a new network rule, the candidates' threshold, eviction (v0.22.0, 2026-12-23)
+
+**The note (Discord, 2026-12-23, 09:24 CET, Come-from-Beyond, to AndyQus, Pomm3sgab3l and QubicChurch):**
+
+> next epoch we are testing a new design of Intelligent Tissue, your call selection methods may stop
+> working
+>
+> Even if they don't stop there may be a significant change in their efficiency
+
+**What was checked:** qubic/core v1.318.0 was released the same morning (07:57 UTC) for epoch 245
+(12:00 UTC). Compared with v1.317.1, three changes concern this page; the full list, with what did not
+need a change, is in `docs/CORE_RELEASES.md`.
+
+1. **The network computes differently (PR #1109).** A step used to compute every neuron from the
+   previous step's values. Now the neurons are overwritten in ascending index order, so a neuron reads
+   the new value of a neighbour with a lower index. This is the "new design". The same network gives
+   other outputs and other errors, so the old rebuild would have missed every logged error and the page
+   would have shown no call, as at the start of epoch 244.
+2. **The candidates' threshold (PR #1113).** A candidate's solution answers only with at most 4100
+   errors (`BPP9000_PREDICTION_CANDIDATE_THRESHOLD`); computors keep 8760. The node reports only the
+   computors' value.
+3. **Eviction (PR #1113).** When the candidates' places in the prediction table are full, a candidate
+   with a strictly better solution takes the place of the worst candidate, which loses its answers and
+   counted hours. Computors are never evicted. The table now holds 32,768 identities (PR #1112), so
+   this should be rare.
+
+Unchanged: the deadline (60 minutes), the switch, 50 correct hours, messages 82–85, and the 168 slots
+(the epoch-end gap stays).
+
+**What was built (v0.22.0):**
+
+- `tools/replayer` follows v1.318.0 and matched the core's new golden values exactly (chains 0, 5, 11,
+  23, depths 0–3: every error and shift).
+- The candidates' threshold is kept by hand (`qdr/antnode.py`, from epoch 245) and named on the page.
+- An evicted candidate keeps the hours it took part in; after its last stored reply it takes part in
+  nothing (`prediction_identities.evicted_after`), so the hours already shown do not change afterwards.
+  Every stored candidate is asked again in each read. If a node reports a known computor as not
+  qualified, nothing is marked (computors cannot be evicted, so that node's state is not trusted).
+
+**Not changed:** our call rule (48-hour accuracy), the 24-hour leader, the 100-hour panel and the
+official count. Whether the hit rates change with the new design can only be seen in the data, from
+about Sunday (section 15: the first 24 hours are pretraining, the 100-hour window is full after about
+four days).

@@ -62,6 +62,12 @@ Quelle: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
 > Verdrahtung. `tools/replayer` folgt dem ab v0.20.2 und trifft wieder die Referenzwerte des Cores
 > (`test/data/gt_ant_production.csv`). Bis dahin verfehlte jedes nachgebaute Netz der Epoche 244 den
 > protokollierten Fehler, und die Seite zeigte keinen Tipp.
+>
+> **Seit Epoche 245 (qubic/core v1.318.0, 2026-12-23, PR #1109) aktualisiert ein Takt die Neuronen
+> nacheinander:** in aufsteigender Reihenfolge, ein Neuron liest also von einem Nachbarn mit kleinerer
+> Nummer schon den neuen Wert, von einem mit größerer Nummer noch den alten (vorher las jedes Neuron nur
+> den vorigen Takt). `tools/replayer` folgt dem ab v0.22.0 und trifft wieder die neuen Referenzwerte des
+> Cores. Jede Core-Version und was sich für diese Seite geändert hat: `docs/CORE_RELEASES.de.md`.
 
 - **Fehler** = Anzahl falscher Trits im Rahmen von 8760 Stunden. Weniger ist besser.
 - **Annahme-Schwelle** (Epoch 240): 4350 Fehler, also knapp besser als ein Münzwurf.

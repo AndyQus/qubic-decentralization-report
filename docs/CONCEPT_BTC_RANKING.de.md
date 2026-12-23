@@ -755,3 +755,52 @@ Epochenstart (Mittwoch 12:00 UTC = `epoch.ends_at` − 7 Tage) bis 24 Stunden da
 dazu, wenn sie darin beginnt. **Bewusst nicht geändert:** Die Stunden werden weiterhin angezeigt,
 getippt und in allen Trefferquoten, der offiziellen Zählung und den Panels gezählt; es ist eine
 Markierung, kein Filter.
+
+## 16. Core v1.318.0, Epoche 245: neue Rechenregel, Schwelle der Kandidaten, Verdrängung (v0.22.0, 2026-12-23)
+
+**Der Hinweis (Discord, 2026-12-23, 09:24 MEZ, Come-from-Beyond, an AndyQus, Pomm3sgab3l und QubicChurch):**
+
+> next epoch we are testing a new design of Intelligent Tissue, your call selection methods may stop
+> working
+>
+> Even if they don't stop there may be a significant change in their efficiency
+
+Sinngemäß: In der nächsten Epoche wird ein neues Design getestet; unsere Methoden zur Auswahl des Tipps
+könnten nicht mehr funktionieren, und selbst wenn doch, kann sich ihre Treffsicherheit deutlich ändern.
+
+**Was geprüft wurde:** qubic/core v1.318.0 erschien am selben Morgen (07:57 UTC) für Epoche 245
+(12:00 UTC). Gegenüber v1.317.1 betreffen drei Änderungen diese Seite; die vollständige Liste, auch mit
+dem, was keine Änderung brauchte, steht in `docs/CORE_RELEASES.de.md`.
+
+1. **Das Netz rechnet anders (PR #1109).** Bisher wurde in jedem Schritt jedes Neuron aus den Werten des
+   vorigen Schritts berechnet. Jetzt werden die Neuronen in aufsteigender Reihenfolge überschrieben, ein
+   Neuron liest also von einem Nachbarn mit kleinerer Nummer schon den neuen Wert. Das ist das „neue
+   Design“. Dasselbe Netz liefert damit andere Ausgaben und andere Fehler; der alte Nachbau hätte jeden
+   protokollierten Fehler verfehlt, und die Seite hätte keinen Tipp gezeigt, wie zu Beginn von Epoche 244.
+2. **Schwelle der Kandidaten (PR #1113).** Die Lösung eines Kandidaten antwortet nur noch mit höchstens
+   4100 Fehlern (`BPP9000_PREDICTION_CANDIDATE_THRESHOLD`); für Computoren bleibt 8760. Die Node meldet
+   nur den Wert der Computoren.
+3. **Verdrängung (PR #1113).** Sind die Plätze der Kandidaten in der Vorhersage-Tabelle voll, übernimmt
+   ein Kandidat mit einer echt besseren Lösung den Platz des schlechtesten Kandidaten, der dabei seine
+   Antworten und gezählten Stunden verliert. Computoren werden nie verdrängt. Die Tabelle fasst jetzt
+   32.768 Identitäten (PR #1112), das sollte also selten vorkommen.
+
+Unverändert: die Frist (60 Minuten), das Umschalten, 50 richtige Stunden, die Nachrichten 82–85 und die
+168 Slots (die Lücke am Epochenende bleibt).
+
+**Was umgesetzt wurde (v0.22.0):**
+
+- `tools/replayer` folgt v1.318.0 und hat die neuen Referenzwerte des Cores exakt getroffen (Ketten 0,
+  5, 11, 23, Tiefe 0–3: jeder Fehler und Shift).
+- Die Schwelle der Kandidaten wird von Hand geführt (`qdr/antnode.py`, ab Epoche 245) und auf der Seite
+  genannt.
+- Ein verdrängter Kandidat behält die Stunden, an denen er teilgenommen hat; nach seiner letzten
+  gespeicherten Antwort nimmt er an nichts mehr teil (`prediction_identities.evicted_after`). Die schon
+  gezeigten Stunden ändern sich also nachträglich nicht. Jeder gespeicherte Kandidat wird bei jedem
+  Lesen erneut gefragt. Meldet eine Node einen bekannten Computor als nicht qualifiziert, wird nichts
+  markiert (Computoren können nicht verdrängt werden, dem Stand dieser Node wird also nicht getraut).
+
+**Nicht geändert:** unsere Tipp-Regel (Trefferquote über 48 Stunden), der 24-Stunden-Beste, das
+100-Stunden-Panel und die offizielle Zählung. Ob sich die Trefferquoten mit dem neuen Design ändern,
+zeigen erst die Daten, etwa ab Sonntag (Abschnitt 15: die ersten 24 Stunden sind Vortraining, das
+100-Stunden-Fenster ist nach etwa vier Tagen voll).

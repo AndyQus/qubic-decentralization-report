@@ -403,6 +403,8 @@ CREATE TABLE IF NOT EXISTS prediction_identities (
     answers     TEXT NOT NULL,
     read_at     INTEGER NOT NULL,
     computor    INTEGER NOT NULL DEFAULT 1,  -- 0: a candidate (v1.316.0 on)
+    evicted_after INTEGER,          -- v1.318.0: a candidate evicted from the core's table
+                                    -- takes part up to this hour only; NULL: not evicted
     PRIMARY KEY (epoch, pubkey)
 );
 
@@ -603,6 +605,8 @@ class Store:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(prediction_identities)")}
         if "computor" not in cols:
             conn.execute("ALTER TABLE prediction_identities ADD COLUMN computor INTEGER NOT NULL DEFAULT 1")
+        if "evicted_after" not in cols:
+            conn.execute("ALTER TABLE prediction_identities ADD COLUMN evicted_after INTEGER")
         conn.commit()
         return conn
 
@@ -1609,13 +1613,38 @@ class Store:
         with self._tx() as c:
             c.executemany(
                 "INSERT OR REPLACE INTO prediction_identities (epoch,pubkey,identity,first_hour,hours,correct,"
-                "sol_tick,sol_index,base_hour,answers,read_at,computor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "sol_tick,sol_index,base_hour,answers,read_at,computor,evicted_after) "
+                # evicted_after NULL: a reply that names the identity as qualified
+                # means it is in the core's table (again, as a new identity).
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
                 [(int(epoch), r["pubkey"], r["identity"], int(r["first_hour"]), int(r["hours"]),
                   int(r["correct"]), r.get("sol_tick"), r.get("sol_index"), int(r["base_hour"]),
                   r["answers"], int(read_at), int(r.get("computor", 1))) for r in rows])
             c.execute("INSERT OR REPLACE INTO prediction_reads (epoch,phase,queried,answered,qualified,read_at) "
                       "VALUES (?,?,?,?,?,?)",
                       (int(epoch), _json.dumps(phase), int(queried), int(answered), len(rows), int(read_at)))
+
+    def mark_prediction_evicted(self, epoch: int, pubkeys: list[str], deadline_s: int) -> int:
+        """Candidates the node no longer names as qualified (v1.318.0: evicted
+        from its table). Each keeps its stored row -- the hours it took part in
+        stay as they were -- and takes part up to the last hour that had closed
+        when that row was read. Only candidates, only once; returns how many."""
+        from qdr.antask import HOUR_S, HOUR_ZERO
+        if not pubkeys:
+            return 0
+        n = 0
+        with self._tx() as c:
+            for pk in pubkeys:
+                row = c.execute("SELECT read_at FROM prediction_identities WHERE epoch=? AND pubkey=? "
+                                "AND computor=0 AND evicted_after IS NULL", (int(epoch), pk)).fetchone()
+                if row is None:
+                    continue
+                # the last hour H whose deadline hour_at(H) - deadline_s had passed at read_at
+                last = (int(row[0]) + int(deadline_s) - HOUR_ZERO) // HOUR_S
+                c.execute("UPDATE prediction_identities SET evicted_after=? WHERE epoch=? AND pubkey=?",
+                          (int(last), int(epoch), pk))
+                n += 1
+        return n
 
     def prediction_identities(self, epoch: int) -> list[dict]:
         with self._lock:
