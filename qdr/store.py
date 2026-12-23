@@ -627,17 +627,15 @@ class Store:
     @staticmethod
     def _open(path: Path) -> sqlite3.Connection:
         path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(path), check_same_thread=False)
+        # A store another process holds locked (a long write, an index being
+        # built) is waited for, not mistaken for an unusable one: after the
+        # default 5 s the API fell back to an empty store on 2026-12-23.
+        conn = sqlite3.connect(str(path), check_same_thread=False, timeout=60)
         conn.row_factory = sqlite3.Row
         # WAL lets the API read while a worker writes.
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.executescript(SCHEMA)
-        # The tracker's per-identity lookups (qdr/tracker.py). On its own, after the
-        # schema: on a store that already holds an epoch of solutions (millions of
-        # rows) building it once takes up to a minute or two at the first start.
-        conn.execute("CREATE INDEX IF NOT EXISTS ix_ant_solutions_pubkey ON ant_solutions(pubkey, epoch, tick)")
-        conn.commit()
         # Columns added after a table first shipped: CREATE TABLE IF NOT EXISTS
         # does not touch an existing table, so they are added here.
         cols = {r[1] for r in conn.execute("PRAGMA table_info(btc_hours)")}
@@ -1769,6 +1767,14 @@ class Store:
                                       "WHERE epoch=? AND seen_at>=? GROUP BY pubkey",
                                       (int(epoch), int(since))).fetchall()
         return {r[0]: [int(r[1]), int(r[2] or 0)] for r in rows}
+
+    def ensure_tracker_index(self) -> None:
+        """The tracker's per-identity lookups in ant_solutions. Built by the
+        worker's tracker thread, never when a store is opened: over an epoch of
+        solutions (millions of rows) it takes a while the first time, and on
+        2026-12-23 building it at open made the API fall back to an empty store."""
+        with self._tx() as c:
+            c.execute("CREATE INDEX IF NOT EXISTS ix_ant_solutions_pubkey ON ant_solutions(pubkey, epoch, tick)")
 
     def ant_solution_stats(self, epoch: int, pubkeys: list[str], since_tick: Optional[int]) -> dict:
         """Per identity: best (lowest) error, best error up to `since_tick`, and

@@ -184,8 +184,12 @@ def start_tracker(store: Store) -> threading.Thread:
 
     def loop() -> None:
         deadline_s = prediction.DEFAULT_DEADLINE_S
+        indexed = False
         while True:
             try:
+                if not indexed:
+                    store.ensure_tracker_index()
+                    indexed = True
                 rd = store.prediction_read()
                 phase = (rd or {}).get("phase") or {}
                 if rd and phase.get("phase") == "prediction" and phase.get("first_hour"):
