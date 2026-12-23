@@ -4,6 +4,8 @@
 >
 > **[`docs/CONCEPT.md`](docs/CONCEPT.md) (English) · [`docs/CONCEPT.de.md`](docs/CONCEPT.de.md) (Deutsch)**
 >
+> **User guide (German): [`docs/BENUTZERHANDBUCH.md`](docs/BENUTZERHANDBUCH.md)** — what each page shows, how to use it, FAQ, troubleshooting, glossary.
+>
 > The concept is the heart of this project — it explains *what* is measured, *why* those
 > metrics, and *how* slots are attributed to operators (and where that attribution stops
 > being provable). Read it before the code: everything here implements that document.
@@ -107,7 +109,7 @@ views).
 ## Repository layout
 
 ```
-docs/         Concept, data-source mapping, API spec, CORE_RELEASES (what changed per qubic/core release)
+docs/         Concept, data-source mapping, API spec, CORE_RELEASES (what changed per qubic/core release), BENUTZERHANDBUCH (user guide)
 api/          The service that serves the computed report (JSON)
 analysis/     Revenue-metrics and clustering engines
 data/         Cached raw pulls (data/raw), the store (qdr.db) + the self-reporting registry
