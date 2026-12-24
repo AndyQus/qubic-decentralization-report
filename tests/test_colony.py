@@ -617,3 +617,85 @@ def test_shift_limit_skips_base_hour_stored_last_epoch():
     # Epoch 240's shape: base hour from the bootstrap file, append tick 0.
     assert colony.live_append_ticks({"base_hour": 1}, {"points": [{"hour": 1, "append_tick": 0},
                                                                    {"hour": 2, "append_tick": 5}]}) == [5]
+
+
+# -- where a network's links point (CFB, 2026-12-24) --------------------------------
+
+def _ann(wiring: list[int], p: int) -> str:
+    """An ANN dump in qubic/core's layout: P*2 uint16 wiring, then P*9 LUT bytes."""
+    return (struct.pack(f"<{p * 2}H", *wiring) + bytes(p * 9)).hex()
+
+
+def test_link_directions_counts_lower_higher_and_adjacent():
+    # neuron 0 reads 1 and 2; neuron 1 reads 0 and 1 (itself); neuron 2 reads 1 and 0
+    d = colony.link_directions(_ann([1, 2, 0, 1, 1, 0], 3))
+    assert d == {"lower": 3, "higher": 2, "prev": 2, "next": 1, "links": 6}
+    assert colony.link_directions("00") is None
+    assert colony.link_directions("zz") is None
+
+
+def test_link_flags_one_way_and_chain():
+    p = 128
+    # every neuron reads k-1 twice (neuron 0 reads 1): a pure chain downwards
+    chain = [x for k in range(p) for x in ((k - 1, k - 1) if k else (1, 1))]
+    d = colony.link_directions(_ann(chain, p))
+    assert d["lower"] == 254 and d["prev"] == 254
+    assert colony.link_flags(d) == ["one_way", "chain"]
+    # random-like wiring: half up, half down, few adjacent
+    mixed = [x for k in range(p) for x in (((k + 37) % p), ((k + 91) % p))]
+    assert colony.link_flags(colony.link_directions(_ann(mixed, p))) == []
+
+
+def test_links_summary_best_per_identity_and_epoch_gate():
+    rows = [
+        {"pubkey": "11" * 32, "tick": 10, "tx_index": 0, "error": 4000,
+         "links_lower": 250, "links_higher": 6, "links_prev": 3, "links_next": 2},
+        {"pubkey": "11" * 32, "tick": 20, "tx_index": 0, "error": 3900,     # better: this one counts
+         "links_lower": 126, "links_higher": 128, "links_prev": 2, "links_next": 1},
+        {"pubkey": "22" * 32, "tick": 30, "tx_index": 1, "error": 3950,
+         "links_lower": 240, "links_higher": 14, "links_prev": 1, "links_next": 0},
+        {"pubkey": "33" * 32, "tick": 40, "tx_index": 0, "error": 3800,     # not counted yet
+         "links_lower": None, "links_higher": None, "links_prev": None, "links_next": None},
+    ]
+    s = colony.links_summary(rows, 245)
+    assert s["identities"] == 2 and s["nets"] == 3
+    assert [f["tick"] for f in s["flagged"]] == [30]
+    assert s["flagged"][0]["flags"] == ["one_way"]
+    assert s["share_lower_min"] == round(126 / 254, 4)
+    assert colony.links_summary(rows, 244) is None
+
+
+def test_kept_outputs_carry_links_from_epoch_245(tmp_path):
+    store = Store(str(tmp_path / "q.db"))
+    p = 128
+    mixed = [x for k in range(p) for x in (((k + 37) % p), ((k + 91) % p))]
+
+    class Rep(FakeReplayer):
+        def dump(self, ref):
+            return 0, _ann(mixed, p)
+
+    tr = colony.Tracker(store, Rep({}))
+    node = {"tick": 5, "tx_index": 0, "pubkey": "aa" * 32, "anchor_tick": 4}
+    tr._keep_outputs(245, node, 3900, 0, 1)
+    tr._keep_outputs(244, dict(node, tick=6), 3900, 0, 1)
+    rows = {r["tick"]: r for r in store.colony_outputs(245) + store.colony_outputs(244)}
+    assert rows[5]["links_lower"] + rows[5]["links_higher"] == 256
+    assert rows[6]["links_lower"] is None            # before in-place update: not counted
+    # a row kept before v0.24.0 is filled once the replayer holds its network
+    store.set_colony_output_links(5, 0, {"links_lower": None, "links_higher": None,
+                                         "links_prev": None, "links_next": None})
+    tr.rep.known["5:0"] = (3900, 0)
+    out = store.colony_outputs(245)
+    assert tr._fill_links(245, out) == 1
+    assert store.colony_outputs(245)[0]["links_lower"] is not None
+
+
+def test_api_tracker_carries_the_link_summary(tmp_path):
+    from api import server
+    store = Store(str(tmp_path / "q.db"))
+    assert server._tracker(store) is None
+    store.set_colony_status({"state": "tracking", "links": {"identities": 3, "flagged": []}}, 1)
+    assert server._tracker(store) == {"links": {"identities": 3, "flagged": []}}
+    store.set_tracker_status({"epoch": 245, "judged": 5}, 1)
+    t = server._tracker(store)
+    assert t["judged"] == 5 and t["links"]["identities"] == 3

@@ -357,6 +357,12 @@ CREATE TABLE IF NOT EXISTS colony_outputs (
     depth        INTEGER NOT NULL,
     trits        TEXT NOT NULL,
     saved_at     INTEGER NOT NULL,
+    -- where its links point (epoch 245 on, v0.24.0; NULL before): to a lower /
+    -- higher index, to exactly k-1 / k+1 (qdr/colony.py link_directions)
+    links_lower  INTEGER,
+    links_higher INTEGER,
+    links_prev   INTEGER,
+    links_next   INTEGER,
     PRIMARY KEY (tick, tx_index)
 );
 CREATE INDEX IF NOT EXISTS ix_colony_outputs_epoch ON colony_outputs(epoch);
@@ -646,6 +652,11 @@ class Store:
             conn.execute("ALTER TABLE prediction_identities ADD COLUMN computor INTEGER NOT NULL DEFAULT 1")
         if "evicted_after" not in cols:
             conn.execute("ALTER TABLE prediction_identities ADD COLUMN evicted_after INTEGER")
+        # ADD COLUMN only rewrites the schema, never the rows: cheap at open.
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(colony_outputs)")}
+        for col in ("links_lower", "links_higher", "links_prev", "links_next"):
+            if col not in cols:
+                conn.execute(f"ALTER TABLE colony_outputs ADD COLUMN {col} INTEGER")
         conn.commit()
         return conn
 
@@ -1580,10 +1591,19 @@ class Store:
     def put_colony_output(self, row: dict) -> None:
         with self._tx() as c:
             c.execute("INSERT OR REPLACE INTO colony_outputs (tick,tx_index,epoch,pubkey,anchor_tick,error,"
-                      "shift,depth,trits,saved_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      "shift,depth,trits,saved_at,links_lower,links_higher,links_prev,links_next) "
+                      "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (int(row["tick"]), int(row["tx_index"]), int(row["epoch"]), row["pubkey"],
                        int(row["anchor_tick"]), int(row["error"]), int(row["shift"]), int(row["depth"]),
-                       row["trits"], int(row["saved_at"])))
+                       row["trits"], int(row["saved_at"]), row.get("links_lower"), row.get("links_higher"),
+                       row.get("links_prev"), row.get("links_next")))
+
+    def set_colony_output_links(self, tick: int, tx_index: int, links: dict) -> None:
+        with self._tx() as c:
+            c.execute("UPDATE colony_outputs SET links_lower=?, links_higher=?, links_prev=?, links_next=? "
+                      "WHERE tick=? AND tx_index=?",
+                      (links["links_lower"], links["links_higher"], links["links_prev"], links["links_next"],
+                       int(tick), int(tx_index)))
 
     def has_colony_output(self, tick: int, tx_index: int) -> bool:
         with self._lock:

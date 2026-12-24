@@ -951,6 +951,13 @@ body { background: var(--bg); }
       trHId: "Computor", trHNet: "Error now", trHBest: "Best error (24 h ago)", trHSols: "Solutions 24 h", trHNets: "New networks 24 h (as before)", trHNotes: "Notes",
       trFlag_weak_net: "answers with more than {k} errors", trFlag_no_new_24h: "no new solution in 24 h", trFlag_resent: "old network sent again",
       trNone: "No computor has a note.",
+      trLinkTitle: "Link direction (since epoch 245)",
+      trLinkNets: "Identities checked", trLinkShare: "Links to a lower index", trLinkAdj: "Most to k−1 / k+1", trLinkFlagged: "With a note",
+      trLinkRange: "{a} – {b} (mean {m})", trLinkOf: "{n} of {t}",
+      trLinkHId: "Identity", trLinkHErr: "Errors", trLinkHShare: "Lower", trLinkHPrev: "k−1", trLinkHNext: "k+1",
+      trFlag_one_way: "almost all links one way", trFlag_chain: "almost all to the neighbour",
+      trLinkNote: "Come-from-Beyond (2026-12-24): in a cheating model almost all links may go to the neighbour with the lower or the higher index. Counted on every network this page rebuilds anyway (the best computors' lineages), the best one per identity shown. Each of the 128 neurons reads 2 others; since epoch 245 a link to a lower number reads this step's value, one to a higher number the step before. Random wiring gives about 50 % and about 2 links each to k−1 and k+1. A note from {s} % in one direction. Not every identity is rebuilt, and a note is a warning sign, not proof.",
+      trLinkEmpty: "No rebuilt network of this epoch counted yet.",
       trMore: "Show all {n}",
       trNote: "From the core's own logs (PRED_ANS): for every hour, the answer each identity had at the deadline and the solution behind it. Hit rates over the last 24, 48 and 100 counted hours, not the whole epoch: over a week a single model is near 50 % (Come-from-Beyond). An hour without an answer counts as wrong. \"Error now\": the errors of the network that answered last; above {k} a candidate's network would not be allowed to answer (v1.318.0). New networks are seen at our reads every half hour; \"as before\" means its answers for every open hour were the same as the previous network's. The first 24 hours of an epoch are pretraining and counted like everywhere on this page. A note is a warning sign, not proof: where a network's answers come from cannot be seen. This panel changes nothing in the calls or the other panels.",
       lhTitle: "The last 100 hours",
@@ -1134,6 +1141,13 @@ body { background: var(--bg); }
       trHId: "Computor", trHNet: "Fehler jetzt", trHBest: "Bester Fehler (vor 24 h)", trHSols: "Lösungen 24 h", trHNets: "Neue Netze 24 h (wie vorher)", trHNotes: "Hinweise",
       trFlag_weak_net: "antwortet mit mehr als {k} Fehlern", trFlag_no_new_24h: "keine neue Lösung in 24 h", trFlag_resent: "altes Netz erneut geschickt",
       trNone: "Kein Computor hat einen Hinweis.",
+      trLinkTitle: "Verbindungsrichtung (seit Epoche 245)",
+      trLinkNets: "Geprüfte Identitäten", trLinkShare: "Verbindungen zu kleinerer Nummer", trLinkAdj: "Höchstens zu k−1 / k+1", trLinkFlagged: "Mit Hinweis",
+      trLinkRange: "{a} – {b} (Schnitt {m})", trLinkOf: "{n} von {t}",
+      trLinkHId: "Identität", trLinkHErr: "Fehler", trLinkHShare: "Kleiner", trLinkHPrev: "k−1", trLinkHNext: "k+1",
+      trFlag_one_way: "fast alle Verbindungen in eine Richtung", trFlag_chain: "fast alle zum direkten Nachbarn",
+      trLinkNote: "Come-from-Beyond (24.12.2026): Bei einem schummelnden Modell können fast alle Verbindungen zum Nachbarn mit der kleineren oder der größeren Nummer gehen. Gezählt an jedem Netz, das diese Seite ohnehin nachbaut (die Abstammungsketten der besten Computors), gezeigt das beste je Identität. Jedes der 128 Neuronen liest 2 andere; seit Epoche 245 liest eine Verbindung zu einer kleineren Nummer den Wert dieses Schritts, eine zu einer größeren den des Schritts davor. Zufällige Verdrahtung ergibt etwa 50 % und je etwa 2 Verbindungen zu k−1 und k+1. Ein Hinweis ab {s} % in eine Richtung. Nicht jede Identität wird nachgebaut, und ein Hinweis ist ein Warnzeichen, kein Beweis.",
+      trLinkEmpty: "Noch kein nachgebautes Netz dieser Epoche gezählt.",
       trMore: "Alle {n} zeigen",
       trNote: "Aus den eigenen Logs des Cores (PRED_ANS): für jede Stunde die Antwort, die jede Identität beim Annahmeschluss hatte, und die Lösung dahinter. Trefferquoten über die letzten 24, 48 und 100 gezählten Stunden, nicht über die ganze Epoche: Über eine Woche liegt ein einzelnes Modell bei etwa 50 % (Come-from-Beyond). Eine Stunde ohne Antwort zählt als falsch. „Fehler jetzt“: die Fehler des Netzes, das zuletzt geantwortet hat; über {k} dürfte das Netz eines Kandidaten nicht antworten (v1.318.0). Neue Netze sehen wir bei unseren Abfragen jede halbe Stunde; „wie vorher“ heißt, seine Antworten für alle offenen Stunden waren dieselben wie beim vorigen Netz. Die ersten 24 Stunden einer Epoche sind Vortraining und zählen wie überall auf dieser Seite. Ein Hinweis ist ein Warnzeichen, kein Beweis: Woher die Antworten eines Netzes kommen, sieht man nicht. Dieses Panel ändert nichts an den Tipps und den anderen Panels.",
       lhTitle: "Die letzten 100 Stunden",
@@ -1937,14 +1951,40 @@ body { background: var(--bg); }
      ago, its solutions and new networks in the last 24 hours, and notes.
      For the whole network: fresh against old, and the streak test. */
   var TR = { filter: null, all: false };
+  // Link direction of the rebuilt networks (qdr/colony.py, CFB 2026-12-24).
+  function linksHtml(L, pc) {
+    if (!L) return "";
+    var h = '<div class="dr-title">' + esc(t("trLinkTitle")) + "</div>";
+    var note = '<p class="note">' + esc(t("trLinkNote", { s: fmtInt(Math.round((L.flag_share || 0.9) * 100)) })) + "</p>";
+    if (!L.identities) return h + '<div class="bd-empty">' + esc(t("trLinkEmpty")) + "</div>" + note;
+    var fl = L.flagged || [];
+    h += '<div class="hits-wrap"><table class="hits"><thead><tr><th>' + esc(t("trLinkNets")) + "</th><th>" + esc(t("trLinkShare")) +
+      "</th><th>" + esc(t("trLinkAdj")) + "</th><th>" + esc(t("trLinkFlagged")) + "</th></tr></thead><tbody><tr><td>" +
+      fmtInt(L.identities) + "</td><td>" + esc(t("trLinkRange", { a: pc(L.share_lower_min), b: pc(L.share_lower_max), m: pc(L.share_lower_mean) })) +
+      "</td><td>" + esc(t("trLinkOf", { n: fmtInt(L.adjacent_max), t: "256" })) + "</td><td>" + fmtInt(fl.length) + "</td></tr></tbody></table></div>";
+    if (fl.length) {
+      h += '<div class="hits-wrap"><table class="hits"><thead><tr><th>' + esc(t("trLinkHId")) + "</th><th>" + esc(t("trLinkHErr")) + "</th><th>" +
+        esc(t("trLinkHShare")) + "</th><th>" + esc(t("trLinkHPrev")) + "</th><th>" + esc(t("trLinkHNext")) + "</th><th>" + esc(t("trHNotes")) + "</th></tr></thead><tbody>";
+      fl.forEach(function (r) {
+        var id = r.identity || "", short = id.slice(0, 5) + "…" + id.slice(-4);
+        h += '<tr><td><a class="co-id" href="https://explorer.qubic.org/network/address/' + esc(id) + '" target="_blank" rel="noreferrer" title="' +
+          esc(id) + '">' + esc(short) + "</a></td><td>" + fmtInt(r.error) + "</td><td>" + pc(r.share_lower) + "</td><td>" + fmtInt(r.prev) +
+          "</td><td>" + fmtInt(r.next) + "</td><td>" + (r.flags || []).map(function (f) { return '<span class="tr-flag">' + esc(t("trFlag_" + f)) + "</span>"; }).join("") +
+          "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+    }
+    return h + note;
+  }
   function renderTracker() {
     var T = (D && D.tracker) || null, sum = $("tr-sum"), net = $("tr-net"), box = $("tr-box"), note = $("tr-note");
     if (!box) return;
     var pc = function (v) { return v == null ? "–" : (Math.round(v * 1000) / 10).toLocaleString(locale()) + " %"; };
     var k = T && T.candidate_threshold ? fmtInt(T.candidate_threshold) : "4100";
     note.textContent = t("trNote", { k: k });
+    var links = linksHtml(T && T.links, pc);
     if (!T || !T.judged) {
-      sum.innerHTML = ""; net.innerHTML = "";
+      sum.innerHTML = ""; net.innerHTML = links;
       box.innerHTML = '<div class="bd-empty">' + esc(t("trEmpty")) + "</div>";
       return;
     }
@@ -1977,7 +2017,7 @@ body { background: var(--bg); }
       });
       h += '</tbody></table></div><p class="note">' + esc(t("trStreakNote")) + "</p>";
     }
-    net.innerHTML = h;
+    net.innerHTML = h + links;
     // per computor
     if (TR.filter == null) TR.filter = T.flagged ? "flagged" : "all";
     document.querySelectorAll("#tr-filter button").forEach(function (b) { b.classList.toggle("active", b.dataset.f === TR.filter); });
@@ -2622,7 +2662,12 @@ body { background: var(--bg); }
       en: ["MrUnHappyX asked how cheating computors are to be stopped. CFB: \"Don't need to prevent cheating, BPP explorers should filter out cheaters\" — \"We cannot include anti-cheat into core code\". Later: over a whole week a single model is near 50 %; \"It's still unclear how long winning streaks are, 4 hours? 2 days?\"",
            "Built: a panel of its own, \"Warning signs\", from the core's PRED_ANS logs — per computor its hit rates over 24/48/100 hours, the error of the network answering now, whether it got better, its new solutions and networks, and notes; for the whole network fresh against old answers and a streak test. Warning signs, never a verdict; nothing else on the page changes. Epoch 244: fresh 50.5 %, a day ahead 49.5 %; no streak carried into the next hour."],
       de: ["MrUnHappyX fragte, wie schummelnde Computors gestoppt werden. CFB: „Don't need to prevent cheating, BPP explorers should filter out cheaters“ — „We cannot include anti-cheat into core code“. Später: Über eine ganze Woche liegt ein einzelnes Modell bei etwa 50 %; „It's still unclear how long winning streaks are, 4 hours? 2 days?“",
-           "Umgesetzt: ein eigenes Panel „Warnzeichen“ aus den PRED_ANS-Logs des Cores — pro Computor die Trefferquoten über 24/48/100 Stunden, die Fehler des Netzes, das gerade antwortet, ob er besser wurde, seine neuen Lösungen und Netze, dazu Hinweise; für das ganze Netz frische gegen alte Antworten und ein Strähnen-Test. Warnzeichen, nie ein Urteil; sonst ändert sich nichts auf der Seite. Epoche 244: frisch 50,5 %, einen Tag vorher 49,5 %; keine Strähne trug in die nächste Stunde."] }
+           "Umgesetzt: ein eigenes Panel „Warnzeichen“ aus den PRED_ANS-Logs des Cores — pro Computor die Trefferquoten über 24/48/100 Stunden, die Fehler des Netzes, das gerade antwortet, ob er besser wurde, seine neuen Lösungen und Netze, dazu Hinweise; für das ganze Netz frische gegen alte Antworten und ein Strähnen-Test. Warnzeichen, nie ein Urteil; sonst ändert sich nichts auf der Seite. Epoche 244: frisch 50,5 %, einen Tag vorher 49,5 %; keine Strähne trug in die nächste Stunde."] },
+    { d: "2026-12-24", who: "Come-from-Beyond · QubicChurch", v: "v0.24.0",
+      en: ["CFB: \"One of the ways to detect cheating models: almost all links from one neuron to another will be going to the neighbor with LOWER/HIGHER (depends on cheating method) index.\" QubicChurch checked 1172 models of epochs 239–245 and found links going both ways, roughly half and half, and asked for an example; CFB: \"I don't see it, just saying it may be used to detect some cheating tricks\".",
+           "Checked: the direction only matters since epoch 245 (neurons updated one after another). We rebuilt the best network of the 25 best identities of epoch 245 (all matching their logged errors): 44.0–53.6 % of the links go to a lower index (mean 50.1 %), 0–5 of 256 to exactly k−1 or k+1 — as random wiring would give, nothing suspicious. Built: the \"Warning signs\" panel counts the links of every network the page rebuilds and notes a network with 90 % or more in one direction."],
+      de: ["CFB: „One of the ways to detect cheating models: almost all links from one neuron to another will be going to the neighbor with LOWER/HIGHER (depends on cheating method) index.“ QubicChurch prüfte 1172 Modelle der Epochen 239–245, fand Verbindungen in beide Richtungen, etwa halb und halb, und fragte nach einem Beispiel; CFB: „I don't see it, just saying it may be used to detect some cheating tricks“.",
+           "Geprüft: Die Richtung zählt erst seit Epoche 245 (Neuronen werden nacheinander aktualisiert). Wir haben das beste Netz der 25 besten Identitäten von Epoche 245 nachgebaut (alle passend zu ihren geloggten Fehlern): 44,0–53,6 % der Verbindungen gehen zu einer kleineren Nummer (Schnitt 50,1 %), 0–5 von 256 genau zu k−1 oder k+1 — wie bei zufälliger Verdrahtung, nichts Auffälliges. Umgesetzt: Das Panel „Warnzeichen“ zählt die Verbindungen jedes Netzes, das die Seite nachbaut, und vermerkt ein Netz mit 90 % oder mehr in eine Richtung."] }
   ];
   function renderChanges() {
     var box = $("ch-list");

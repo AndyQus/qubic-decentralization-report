@@ -113,6 +113,18 @@ RECORD_MIN_DECIDED = int(os.environ.get("QDR_COLONY_MIN_DECIDED", "12"))
 RANKING_SHOWN = 10
 BOARD_SHOWN = 10          # computors in the page's board (one row per identity)
 SIDE_PEERS = 5
+# Link direction (CFB, 2026-12-24): "almost all links from one neuron to another
+# going to the neighbour with LOWER/HIGHER index" may mark a cheating model.
+# The direction only means something since v1.318.0 (epoch 245): neurons are
+# updated in place in ascending order, so a link to a lower index reads this
+# tick's value, one to a higher index the previous tick's. A share at or above
+# LINK_FLAG_SHARE in one direction -- of all links, or of the links to the
+# adjacent neuron k-1 / k+1 -- is a warning sign. Random wiring gives ~50 % and
+# ~2 adjacent links of 256 (measured on epoch 245's top 25: 44-54 %, 0-5).
+LINK_ORDER_FROM_EPOCH = 245
+LINK_FLAG_SHARE = 0.9
+LUT_PER_NEURON = 9            # 3^K with K = 2 neighbours
+NEIGHBOURS = 2
 
 
 # -- logs ------------------------------------------------------------------------
@@ -410,6 +422,85 @@ def select_network(cands: list[dict], min_decided: Optional[int] = None) -> Opti
     return min(eligible, key=lambda c: rank_key(c, need)) if eligible else None
 
 
+# -- where a network's links point ----------------------------------------------------
+
+def link_directions(ann: str) -> Optional[dict]:
+    """Count where a network's links point, from its ANN dump (qubic/core's
+    layout: P*K uint16 wiring LE, then P*9 LUT bytes -- 13 bytes per neuron).
+
+    lower / higher: links to a neuron with a lower / higher index than the one
+    reading it (a neuron reading itself counts in neither); prev / next: links
+    to exactly k-1 / k+1. None when the dump is not in that layout.
+    """
+    try:
+        raw = bytes.fromhex(ann or "")
+    except ValueError:
+        return None
+    per = NEIGHBOURS * 2 + LUT_PER_NEURON
+    if not raw or len(raw) % per:
+        return None
+    p = len(raw) // per
+    wiring = struct.unpack_from(f"<{p * NEIGHBOURS}H", raw, 0)
+    lower = higher = prev = nxt = 0
+    for k in range(p):
+        for j in wiring[k * NEIGHBOURS:(k + 1) * NEIGHBOURS]:
+            if j < k:
+                lower += 1
+            elif j > k:
+                higher += 1
+            if j == k - 1:
+                prev += 1
+            elif j == k + 1:
+                nxt += 1
+    return {"lower": lower, "higher": higher, "prev": prev, "next": nxt, "links": p * NEIGHBOURS}
+
+
+def link_flags(d: dict, share: float = LINK_FLAG_SHARE) -> list[str]:
+    """The warning signs of one network's link counts (see LINK_FLAG_SHARE)."""
+    out = []
+    directed = (d.get("lower") or 0) + (d.get("higher") or 0)
+    if directed and max(d["lower"], d["higher"]) / directed >= share:
+        out.append("one_way")
+    links = d.get("links") or directed
+    if links and max(d.get("prev") or 0, d.get("next") or 0) / links >= share:
+        out.append("chain")
+    return out
+
+
+def links_summary(outputs: list[dict], epoch: int) -> Optional[dict]:
+    """Link directions over the epoch's rebuilt networks: the best one per
+    identity (fewest errors, then newest), and every one with a warning sign.
+    None before LINK_ORDER_FROM_EPOCH, when the direction meant nothing."""
+    if int(epoch) < LINK_ORDER_FROM_EPOCH:
+        return None
+    best: dict[str, dict] = {}
+    for r in outputs:
+        if r.get("links_lower") is None:
+            continue
+        b = best.get(r["pubkey"])
+        if b is None or (r["error"], -r["tick"]) < (b["error"], -b["tick"]):
+            best[r["pubkey"]] = r
+    rows = []
+    for r in best.values():
+        d = {"lower": r["links_lower"], "higher": r["links_higher"],
+             "prev": r["links_prev"], "next": r["links_next"]}
+        # Shares over the links to another neuron; a self-link has no direction.
+        directed = d["links"] = d["lower"] + d["higher"]
+        rows.append({"identity": antask.identity_from_pubkey(r["pubkey"]), "tick": r["tick"],
+                     "tx_index": r["tx_index"], "error": r["error"], **d,
+                     "share_lower": round(d["lower"] / directed, 4) if directed else None,
+                     "flags": link_flags(d)})
+    shares = [r["share_lower"] for r in rows if r["share_lower"] is not None]
+    flagged = sorted((r for r in rows if r["flags"]), key=lambda r: (r["error"], -r["tick"]))
+    return {"from_epoch": LINK_ORDER_FROM_EPOCH, "flag_share": LINK_FLAG_SHARE,
+            "identities": len(rows), "nets": sum(1 for r in outputs if r.get("links_lower") is not None),
+            "share_lower_min": min(shares) if shares else None,
+            "share_lower_max": max(shares) if shares else None,
+            "share_lower_mean": round(sum(shares) / len(shares), 4) if shares else None,
+            "adjacent_max": max((max(r["prev"], r["next"]) for r in rows), default=None),
+            "flagged": flagged}
+
+
 # -- the replayer process ------------------------------------------------------------
 
 class ReplayerError(RuntimeError):
@@ -677,6 +768,7 @@ class Tracker:
                            depth=i + 1, lineage=len(chain), walked=walked, scanned=scanned,
                            call=call.get("score"), call_accuracy=call.get("accuracy"),
                            selection=sel, ranking=ranking, lines=lines, board=self.board,
+                           links=getattr(self, "links", None),
                            walk_s=round(getattr(self, "walk_s", 15.0), 1))
 
     # -- rebuilding --------------------------------------------------------------
@@ -741,10 +833,40 @@ class Tracker:
         are fixed the moment it exists (no inputs), so one rollout now is its
         whole record to come."""
         trits = self.rep.calls(ref_id(node), SHIFT_CAP)
-        self.store.put_colony_output({
-            "tick": node["tick"], "tx_index": node["tx_index"], "epoch": epoch, "pubkey": node["pubkey"],
-            "anchor_tick": node["anchor_tick"], "error": err, "shift": shift, "depth": depth,
-            "trits": trits, "saved_at": int(time.time())})
+        row = {"tick": node["tick"], "tx_index": node["tx_index"], "epoch": epoch, "pubkey": node["pubkey"],
+               "anchor_tick": node["anchor_tick"], "error": err, "shift": shift, "depth": depth,
+               "trits": trits, "saved_at": int(time.time())}
+        row.update(self._links(epoch, node))
+        self.store.put_colony_output(row)
+
+    def _links(self, epoch: int, node: dict) -> dict:
+        """Where the network's links point, from its dump: one more replayer
+        line, no walk. Empty before LINK_ORDER_FROM_EPOCH."""
+        if int(epoch) < LINK_ORDER_FROM_EPOCH:
+            return {}
+        d = link_directions(self.rep.dump(ref_id(node))[1])
+        if d is None:
+            return {}
+        return {"links_lower": d["lower"], "links_higher": d["higher"],
+                "links_prev": d["prev"], "links_next": d["next"]}
+
+    def _fill_links(self, epoch: int, outputs: list[dict], budget: int = 50) -> int:
+        """Count the links of networks kept before v0.24.0 that the replayer
+        still holds (rebuilt or loaded in this process); a few per step."""
+        if int(epoch) < LINK_ORDER_FROM_EPOCH:
+            return 0
+        done = 0
+        for r in outputs:
+            if done >= budget:
+                break
+            if r.get("links_lower") is not None or ref_id(r) not in self.rep.known:
+                continue
+            links = self._links(epoch, r)
+            if links:
+                self.store.set_colony_output_links(r["tick"], r["tx_index"], links)
+                r.update(links)
+                done += 1
+        return done
 
     def _side_lines(self, epoch: int, tips: list[dict], bob, peers: list[str], live_ticks: list[int]) -> list[dict]:
         """The best lineages of the next identities, SIDE_WALKS_PER_STEP walks in
@@ -802,7 +924,10 @@ class Tracker:
         top of the list, and the one the accuracy rule picks (None: fallback).
         `ahead` -- (hour, emit index) pairs -- go to the board."""
         cands = []
-        for r in self.store.colony_outputs(epoch):
+        outputs = self.store.colony_outputs(epoch)
+        self._fill_links(epoch, outputs)
+        self.links = links_summary(outputs, epoch)
+        for r in outputs:
             if f"{r['tick']}:{r['tx_index']}" in self.bad:
                 continue
             rec = net_record(r["trits"], r["tick"], hours)

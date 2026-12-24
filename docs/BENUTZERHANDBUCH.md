@@ -184,6 +184,13 @@ Antworten eines Netzes kommen, lässt sich nicht beweisen.
 - **Hinweise:** *antwortet mit mehr als 4100 Fehlern* (so ein Netz dürfte ein Kandidat nicht nutzen),
   *keine neue Lösung in 24 h*, *altes Netz erneut geschickt* (ein neues Netz, das für alle offenen Stunden
   dieselben Antworten gibt wie das vorige).
+- **Verbindungsrichtung (seit Epoche 245):** Jedes Neuron eines Netzes liest 2 andere. Laut Come-from-Beyond
+  kann bei einem schummelnden Modell fast jede Verbindung zur kleineren (oder größeren) Nummer gehen. Die
+  Seite zählt das bei jedem Netz, das sie ohnehin nachbaut, also bei den besten Computors: wie viele
+  Identitäten geprüft sind, welcher Anteil der Verbindungen zu einer kleineren Nummer geht (bei Zufall etwa
+  50 %), wie viele höchstens zum direkten Nachbarn k−1 oder k+1 gehen (bei Zufall etwa 2 von 256) und
+  welche Netze einen Hinweis haben: *fast alle Verbindungen in eine Richtung* oder *fast alle zum direkten
+  Nachbarn* (jeweils ab 90 %). Vor Epoche 245 hatte die Richtung keine Bedeutung und wird nicht gezählt.
 
 Die Zahlen werden nach jeder Stunde aus den Logs neu gerechnet. Nach einem Neustart des Servers liest er
 die ganze laufende Epoche nach (etwa 25 Minuten). „Neue Netze“ sieht er erst ab dem Neustart.

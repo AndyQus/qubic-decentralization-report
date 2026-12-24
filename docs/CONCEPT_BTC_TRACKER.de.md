@@ -1,6 +1,6 @@
 # Konzept: Auffälligkeiten der Computors zeigen (BTC-Seite, „Tracker“)
 
-Stand: 2026-12-23 (abends, nach CFBs Antworten, §1a) · **Stufe 1 umgesetzt in v0.23.0** (Panel „Warnzeichen“ auf der BTC-Seite); Stufe 2 offen.
+Stand: 2026-12-23 (abends, nach CFBs Antworten, §1a) · **Stufe 1 umgesetzt in v0.23.0** (Panel „Warnzeichen“ auf der BTC-Seite); Stufe 2 offen. · 2026-12-24: Verbindungsrichtung (§4b) umgesetzt in v0.24.0.
 Baut auf `docs/CONCEPT_BTC_RANKING.de.md` auf (offizielle Zählung §12, letzte 100 Stunden §15).
 
 **English version:** [CONCEPT_BTC_TRACKER.md](CONCEPT_BTC_TRACKER.md). Beide Fassungen sagen
@@ -126,6 +126,46 @@ Stunden: Rauschen. **In Epoche 244 trägt keine Strähne, gleich welcher Länge,
 Grenzen: eine Epoche; gemessen werden Identitäten, die zwischendurch ihr Netz wechseln; CFBs eigene
 Filter kennen wir nicht.
 
+## 4b. Verbindungsrichtung (CFB, 2026-12-24)
+
+**Anlass (Discord, 24. 12.).** Come-from-Beyond, an uns, Pomm3sgab3l und QubicChurch: „One of the ways
+to detect cheating models: almost all links from one neuron to another will be going to the neighbor with
+LOWER/HIGHER (depends on cheating method) index.“
+
+- **QubicChurch:** hat 1172 Modelle der Epochen 239–245 geprüft, das beste je ID, darunter 59 IDs aus
+  CFBs Liste vom 8. 12.: „in all of them links go both ways, roughly half and half“, keins mit fast allen
+  in eine Richtung; bat um einen Lösungs-Hash als Beispiel.
+- **CFB:** „I don't see it, just saying it may be used to detect some cheating tricks“.
+
+**Warum erst ab Epoche 245.** Jedes der 128 Neuronen liest 2 andere. Seit qubic/core v1.318.0 (PR #1109)
+aktualisiert ein Schritt die Neuronen nacheinander in aufsteigender Reihenfolge: Eine Verbindung zu einer
+kleineren Nummer liest den Wert dieses Schritts, eine zu einer größeren den des vorigen. Vorher
+(Epochen ≤ 244) lasen alle Neuronen den vorigen Schritt, die Richtung bedeutete nichts. Welchen Trick CFB
+meint, sagt er nicht; ein Netz, das fast nur in eine Richtung verdrahtet ist, ist praktisch eine reine
+Durchreich-Kette oder ein reiner Speicher, kein gelerntes Netz.
+
+**Unsere Prüfung (24. 12., Epoche 245).** 1,70 Mio. angenommene Lösungen, 15.847 Identitäten. Das beste
+Netz der 25 besten Identitäten (nach Fehlern) mit tools/replayer nachgebaut, 1655 Schritte, jeder passend
+zu seinem geloggten Fehler. Beide Lesarten von CFBs Satz:
+
+| Maß | Spanne über die 25 | Zufällige Verdrahtung |
+|---|---|---|
+| Verbindungen zu kleinerer Nummer (von denen zu einem anderen Neuron) | 44,0 – 53,6 %, Schnitt 50,1 % | ~50 % (± ~3 Punkte je Netz) |
+| Verbindungen genau zu k−1 / k+1 (von 256) | je 0 – 5 | je ~2 |
+
+Das erste Netz jeder Kette (Tiefe 1) sieht genauso aus. Nichts Auffälliges; es bestätigt QubicChurchs
+Befund für die Epoche, in der die Richtung zählt.
+
+**Umgesetzt (v0.24.0).** Bei jedem Netz, das der Kolonie-Tracker ohnehin nachbaut (qdr/colony.py: die
+besten Abstammungsketten und die Nebenlinien), werden die Verbindungen aus seinem Abzug gezählt — kein
+zusätzlicher Nachbau. Das Panel zeigt das beste je Identität: wie viele Identitäten, die Spanne des Anteils
+zu kleinerer Nummer, die meisten Verbindungen zu k−1 / k+1 und jedes Netz mit Hinweis: *fast alle
+Verbindungen in eine Richtung* (≥ 90 % nach unten oder nach oben) oder *fast alle zum direkten Nachbarn*
+(≥ 90 % der Verbindungen genau zu k−1 oder k+1). API: `tracker.links` in `/v1/btc`.
+
+**Grenzen.** Nur Identitäten, deren Kette der Tracker nachbaut (die besten Computors), nicht alle; die
+Schwelle 90 % ist unsere Wahl („fast alle“); ein Hinweis ist ein Warnzeichen, kein Beweis.
+
 ## 5. Was QubicChurch schon zeigt
 
 Der Tracker (Stand 23. 12., Epoche 244) misst vor allem Art A: neues Netz oder altes erneut geschickt
@@ -187,7 +227,7 @@ Das Wort auf der Seite ist „auffällig“ mit dem Grund, nie „Betrüger“.
   nur Computors: rund 115 000. Zwei Epochen behalten.
 - **Kennzahl 1:** in `prediction_identities` zusätzlich `answers_hash` und den vorigen Hash; daraus
   „altes Netz erneut“ zählen.
-- **Rechnen:** `qdr/tracker.py`, rein lesend; Ergebnis im Worker-Status, API `/v1/btc` → `tracker`.
+- **Rechnen:** `qdr/tracker.py`, rein lesend; Ergebnis im Worker-Status, API `/v1/btc` → `tracker`. Verbindungsrichtung (§4b): `qdr/colony.py` (`link_directions`, `links_summary`), Spalten `links_*` in `colony_outputs`, API `/v1/btc` → `tracker.links`.
 - **Seite:** eigenes Panel unter „Die letzten 100 Stunden“; Texte DE/EN; Link auf dieses Konzept.
 - **Abschalten:** `QDR_TRACKER=0`.
 

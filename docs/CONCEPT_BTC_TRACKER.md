@@ -1,6 +1,6 @@
 # Concept: showing the computors' warning signs (BTC page, "tracker")
 
-As of 2026-12-23 (evening, after CFB's answers, §1a) · **Stage 1 built in v0.23.0** (panel "Warning signs" on the BTC page); stage 2 open.
+As of 2026-12-23 (evening, after CFB's answers, §1a) · **Stage 1 built in v0.23.0** (panel "Warning signs" on the BTC page); stage 2 open. · 2026-12-24: link direction (§4b) built in v0.24.0.
 Builds on `docs/CONCEPT_BTC_RANKING.md` (official count §12, last 100 hours §15).
 
 **Deutsche Fassung:** [CONCEPT_BTC_TRACKER.de.md](CONCEPT_BTC_TRACKER.de.md). Both versions say
@@ -120,6 +120,44 @@ hours: noise. **In epoch 244 no streak, of whatever length, carries into the nex
 epoch; what is measured are identities, which change their network in between; CFB's own filters are
 not known to us.
 
+## 4b. Link direction (CFB, 2026-12-24)
+
+**Occasion (Discord, 24 Dec).** Come-from-Beyond, addressed to us, Pomm3sgab3l and QubicChurch:
+"One of the ways to detect cheating models: almost all links from one neuron to another will be going to
+the neighbor with LOWER/HIGHER (depends on cheating method) index."
+
+- **QubicChurch:** checked 1172 models of epochs 239–245, one best per ID, including 59 IDs from CFB's
+  8 Dec list: "in all of them links go both ways, roughly half and half", none with almost all in one
+  direction; asked for one solution hash as a reference.
+- **CFB:** "I don't see it, just saying it may be used to detect some cheating tricks".
+
+**Why it matters only from epoch 245.** Each of the 128 neurons reads 2 others. Since qubic/core v1.318.0
+(PR #1109) a step updates the neurons in place, in ascending order: a link to a lower index reads this
+step's value, one to a higher index the previous step's. Before (epochs ≤ 244) all neurons read the
+previous step, and the direction meant nothing. Which cheating trick CFB means he does not say; a network
+wired almost only one way is in effect a pure pass-through chain or a pure delay line, not a learned net.
+
+**Our check (24 Dec, epoch 245).** 1.70 M accepted solutions, 15,847 identities. We rebuilt the best
+network of the 25 best identities (by error) with tools/replayer, 1655 walks, every one matching its
+logged error. Both readings of CFB's sentence:
+
+| Measure | Range over the 25 | Random wiring |
+|---|---|---|
+| links to a lower index (of those to another neuron) | 44.0 – 53.6 %, mean 50.1 % | ~50 % (± ~3 points per net) |
+| links to exactly k−1 / k+1 (of 256) | 0 – 5 each | ~2 each |
+
+The first network of each lineage (depth 1) looks the same. Nothing suspicious; it confirms QubicChurch's
+finding for the epoch in which the direction counts.
+
+**Built (v0.24.0).** Every network the colony tracker rebuilds anyway (qdr/colony.py: the best lineages
+and the side lines) has its links counted from its dump — no extra walk. The panel shows the best one per
+identity: how many identities, the range of the share to a lower index, the most links to k−1 / k+1, and
+every network with a note: *almost all links one way* (≥ 90 % to lower or to higher) or *almost all to the
+neighbour* (≥ 90 % of the links to exactly k−1 or k+1). API: `tracker.links` in `/v1/btc`.
+
+**Limits.** Only identities whose lineage the tracker rebuilds (the best computors), not all of them; the
+threshold of 90 % is our choice ("almost all"); a note is a warning sign, not proof.
+
 ## 5. What QubicChurch already shows
 
 The tracker (as of 23 Dec, epoch 244) mainly measures kind A: new network or old one sent again ("An
@@ -179,7 +217,7 @@ reason, never "cheater".
   only: about 115,000. Keep two epochs.
 - **Measure 1:** `answers_hash` and the previous hash in `prediction_identities`; count "old network
   again" from them.
-- **Computing:** `qdr/tracker.py`, read-only; result in the worker status, API `/v1/btc` → `tracker`.
+- **Computing:** `qdr/tracker.py`, read-only; result in the worker status, API `/v1/btc` → `tracker`. Link direction (§4b): `qdr/colony.py` (`link_directions`, `links_summary`), columns `links_*` in `colony_outputs`, API `/v1/btc` → `tracker.links`.
 - **Page:** a panel of its own below "The last 100 hours"; texts DE/EN; link to this concept.
 - **Switch off:** `QDR_TRACKER=0`.
 

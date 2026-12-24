@@ -669,7 +669,7 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
                 "record": record, "call": _current_call(store, view, None),
                 "stats": view["stats"] if not compact else _headline(view["stats"]),
                 "official": None if compact else _official(store, view, None, now),
-                "tracker": None if compact else store.tracker_status()}
+                "tracker": None if compact else _tracker(store)}
     task = data.get("task") or {}
     btc_part = data.get("btc") or {}
     hours = [h for h in btc_part.get("hours") or [] if h.get("live") or not compact]
@@ -698,7 +698,7 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
         # ranking, each closed hour's leader answer and computor vote, rates.
         "official": None if compact else _official(store, view, next_hour, now),
         # The computors' warning signs (qdr/tracker.py), computed by the worker.
-        "tracker": None if compact else store.tracker_status(),
+        "tracker": None if compact else _tracker(store),
         "price_source": antask_price_source(),
     }
 
@@ -857,6 +857,16 @@ _COLONY_REASONS = {
     "anchor-unavailable": "No node served the tick data a rebuild needs; retried every minute.",
     "replayer-failed": "The replayer stopped; see tracker_detail (exit code, CPU, memory limit).",
 }
+
+
+def _tracker(store) -> Optional[dict]:
+    """The computors' warning signs (qdr/tracker.py) with the link directions
+    of the colony's rebuilt networks (qdr/colony.py, CFB 2026-12-24) as `links`."""
+    tracker = store.tracker_status()
+    links = (store.colony_status() or {}).get("links")
+    if links is None:
+        return tracker
+    return dict(tracker or {}, links=links)
 
 
 def _btc_calls_view(store, now: int) -> dict:
