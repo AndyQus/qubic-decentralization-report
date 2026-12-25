@@ -214,6 +214,16 @@ def test_both_languages_are_complete_and_cover_the_markup():
     assert used - en == set(), f"untranslated: {sorted(used - en)}"
 
 
+def test_the_jump_marks_name_every_panel_in_page_order():
+    src = html()
+    nav = src[src.index('<nav class="jump"'):src.index("<main")]
+    main = src[src.index("<main"):src.index("</main>")]
+    marks = re.findall(r'href="#([\w-]+)"', nav)
+    panels = re.findall(r'<section class="card[^"]*"(?: id="([\w-]+)")?>', main)
+    assert "" not in panels, "a panel without an id cannot be jumped to"
+    assert marks == [p for p in panels if p != "now-card"]      # the calls sit at the top anyway
+
+
 def test_every_api_path_the_page_calls_exists():
     import api.server as server
 

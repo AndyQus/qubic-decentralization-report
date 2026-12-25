@@ -125,6 +125,13 @@ Nodes den BTC/USDT-Kurs (Quelle Binance) über Qubics Preis-Oracle on-chain. Die
 Netze, deren Ausgabe „rauf“ (▲) oder „runter“ (▼) trifft. Die Seite liest die Kurse von einer Qubic-Node,
 nie direkt von einer Börse.
 
+### Sprungmarken
+
+Unter dem roten Hinweis „Keine Kaufempfehlung“ steht eine Leiste mit einem kurzen Namen für jeden Bereich
+der Seite, zum Beispiel **100 Std.** oder **Warnzeichen**. Ein Klick gleitet dorthin. Die Leiste bleibt
+beim Scrollen oben stehen und hebt den Bereich hervor, den man gerade liest. Auf schmalen Bildschirmen
+lässt sie sich seitlich schieben.
+
 ### Der Tipp dieser Seite
 
 - Die Seite baut die Netze der Kolonie mit dem eigenen Referenzcode von qubic/core nach und prüft jedes
