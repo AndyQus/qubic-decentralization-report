@@ -5,8 +5,13 @@ epoch 245). In the report's database they made up nearly all of its size, and
 every question about them read up to a million rows, which kept the disk and
 everything else waiting (2026-12-26). Hence:
 
-  * one file per epoch (``<store>-ants-e245.db``): an epoch that is over is
-    removed by deleting its file, which gives the space back at once;
+  * one file per epoch (``<store>-ants-e245.db``). An epoch that is over is
+    condensed into an archive (``AntPool.archive``), never deleted -- no node
+    serves it again. The archive keeps, for good: every identity's best network
+    and every network that answered an hour, each with its whole lineage, so
+    they can still be rebuilt; the sums over all solutions; and every
+    identity's answer of every hour. Only solutions no such network descends
+    from are dropped;
   * compact rows: identities as small numbers, nonces as bytes, no index beyond
     the primary key;
   * sums kept while storing: per identity its best solution, and per
@@ -17,6 +22,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import zlib
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -49,6 +55,28 @@ CREATE TABLE IF NOT EXISTS bucket (
     n         INTEGER NOT NULL,
     PRIMARY KEY (identity, bucket)
 ) WITHOUT ROWID;
+-- Filled by archive(): every identity's answer per hour, zlib-compressed copies
+-- of the store's tracker_hours blobs (one byte / one uint32 per identity, in the
+-- order of answer_identity.idx).
+CREATE TABLE IF NOT EXISTS answer_identity (
+    idx     INTEGER PRIMARY KEY,
+    pubkey  BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS answer_hour (
+    hour        INTEGER PRIMARY KEY,
+    close_tick  INTEGER NOT NULL,
+    answers     BLOB NOT NULL,
+    ticks       BLOB NOT NULL
+);
+-- ... and which network each qualified identity held, as first seen (tracker_nets).
+CREATE TABLE IF NOT EXISTS answer_net (
+    pubkey     BLOB NOT NULL,
+    sol_tick   INTEGER NOT NULL,
+    sol_index  INTEGER NOT NULL,
+    seen_at    INTEGER NOT NULL,
+    same       INTEGER NOT NULL,
+    PRIMARY KEY (pubkey, sol_tick, sol_index)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (
     key    TEXT PRIMARY KEY,
     value  INTEGER NOT NULL
@@ -65,12 +93,6 @@ def pool_epochs(store_path: Path) -> list[int]:
     head = f"{store_path.stem}-ants-e"
     found = (p.stem[len(head):] for p in store_path.parent.glob(f"{head}*.db"))
     return sorted(int(e) for e in found if e.isdigit())
-
-
-def delete_pool(store_path: Path, epoch: int) -> None:
-    p = pool_path(store_path, epoch)
-    for f in (p, Path(f"{p}-wal"), Path(f"{p}-shm")):
-        f.unlink(missing_ok=True)
 
 
 class AntPool:
@@ -144,7 +166,64 @@ class AntPool:
                 self._ids = {bytes(pk).hex(): int(i) for i, pk in c.execute("SELECT id, pubkey FROM identity")}
                 raise
 
+    def archive(self, answer_ids: list[str], hours: dict, nets: Iterable[tuple] = ()) -> tuple[int, int]:
+        """Condense an epoch that is over (see the module's head). `hours` is
+        {hour: (close_tick, answers, ticks)} with one entry per identity in
+        `answer_ids`; `nets` are (pubkey, tick, index, seen_at, same). All or nothing; returns (solutions kept, solutions seen)."""
+        with self._lock:
+            c = self._conn
+            seen = self.count()
+            tips = set(c.execute("SELECT best_tick, best_index FROM identity WHERE best IS NOT NULL").fetchall())
+            answered = {(int(t), answer_ids[i]) for _, _, ticks in hours.values() for i, t in enumerate(ticks) if t}
+            for tick, pk in answered:
+                tips.update((tick, r[0]) for r in c.execute(
+                    "SELECT tx_index FROM solution WHERE tick=? AND identity=?", (tick, self._ids.get(pk, -1))))
+            keep: set[tuple] = set()
+            for ref in tips:
+                while ref not in keep:
+                    r = c.execute("SELECT parent_tick, parent_index FROM solution WHERE tick=? AND tx_index=?",
+                                  ref).fetchone()
+                    if r is None:           # the root, or an ancestor never read
+                        break
+                    keep.add(ref)
+                    ref = (r[0], r[1])
+            try:
+                c.execute("BEGIN")
+                sql = c.execute("SELECT sql FROM sqlite_master WHERE name='solution'").fetchone()[0]
+                c.execute(sql.replace("solution", "kept", 1))
+                c.executemany("INSERT INTO kept SELECT * FROM solution WHERE tick=? AND tx_index=?", sorted(keep))
+                if c.execute("SELECT COUNT(*) FROM kept").fetchone()[0] != len(keep):
+                    raise RuntimeError("archive incomplete")
+                c.execute("DROP TABLE solution")
+                c.execute("ALTER TABLE kept RENAME TO solution")
+                c.executemany("INSERT OR REPLACE INTO answer_identity VALUES (?,?)",
+                              [(i, bytes.fromhex(pk)) for i, pk in enumerate(answer_ids)])
+                c.executemany("INSERT OR REPLACE INTO answer_hour VALUES (?,?,?,?)",
+                              [(int(h), int(v[0]), zlib.compress(bytes(v[1]), 9), zlib.compress(v[2].tobytes(), 9))
+                               for h, v in sorted(hours.items())])
+                c.executemany("INSERT OR REPLACE INTO answer_net VALUES (?,?,?,?,?)",
+                              [(bytes.fromhex(n[0]), *map(int, n[1:])) for n in nets])
+                c.execute("INSERT OR REPLACE INTO meta VALUES ('archived', 1)")
+                c.commit()
+            except Exception:
+                c.rollback()
+                raise
+            c.execute("VACUUM")
+            c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            return len(keep), seen
+
     # -- reading -----------------------------------------------------------
+
+    def answers(self) -> tuple[list[str], dict]:
+        """The archived answers: (identities, {hour: (close_tick, answers, ticks)})."""
+        from array import array
+        ids = [bytes(r[0]).hex() for r in self._rows("SELECT pubkey FROM answer_identity ORDER BY idx")]
+        out = {}
+        for h, close, ans, ticks in self._rows("SELECT * FROM answer_hour"):
+            t = array("I")
+            t.frombytes(zlib.decompress(ticks))
+            out[int(h)] = (int(close), zlib.decompress(ans), t)
+        return ids, out
 
     def get(self, tick: int, tx_index: int) -> Optional[dict]:
         r = self._rows("SELECT i.pubkey, s.nonce, s.parent_tick, s.parent_index, s.anchor_tick, s.score "

@@ -76,14 +76,15 @@ def old_store(tmp_path, rows, extra=()):
 
 
 def test_the_old_table_moves_once_and_opening_a_store_does_not_start_it(tmp_path):
-    rows = solutions(2000)
-    path = old_store(tmp_path, rows, extra=solutions(60, seed=2, first=80_000_000))
+    rows, earlier = solutions(2000), solutions(60, seed=2, first=80_000_000)
+    path = old_store(tmp_path, rows, extra=earlier)
     s = Store(path, allow_fallback=False)
     assert pool_epochs(path) == []                              # the API only opens
     s.move_ant_solutions(batch=333)
     check(s, 245, rows)
+    check(s, 244, earlier)
     assert s.colony_scan_tick(245) == 95_000_000
-    assert pool_epochs(path) == [245]
+    assert pool_epochs(path) == [244, 245]
     assert not s._conn.execute("SELECT 1 FROM sqlite_master WHERE name IN ('ant_solutions','colony_scan')").fetchall()
 
 
@@ -109,13 +110,54 @@ def test_a_move_cut_short_goes_on_where_it_stopped(tmp_path, monkeypatch):
     check(Store(path, allow_fallback=False), 245, rows)
 
 
-def test_an_epoch_that_is_over_leaves_no_file(tmp_path):
+def test_an_epoch_that_is_over_is_archived_not_lost(tmp_path):
+    """Kept for good: the best and the answering networks with their whole
+    lineage, the sums over all solutions, and every hour's answers."""
+    a, b = "0a" * 32, "0b" * 32
     s = Store(tmp_path / "q.db", allow_fallback=False)
-    for ep in (243, 244, 245):
-        s.put_ant_solutions(ep, solutions(30, first=ep * 1_000_000))
-    assert s.prune_ant_solutions(245) == 2
-    assert [p.name for p in sorted(tmp_path.glob("*ants*.db"))] == ["q-ants-e245.db"]
-    assert s.ant_solution(243_000_000, 0) is None and s.ant_solution_count(245) == 30
+
+    def sol(tick, pk, score, parent=(0, 4294967295)):
+        return {"tick": tick, "tx_index": 1, "pubkey": pk, "nonce": "01" * 32, "parent_tick": parent[0],
+                "parent_index": parent[1], "anchor_tick": 1, "score": score}
+    rows = [sol(100, a, 4300), sol(200, a, 4200, (100, 1)), sol(300, a, 4100, (200, 1)),     # a's best line
+            sol(210, a, 4250, (100, 1)),                                                     # answered hour 7
+            sol(220, a, 4260, (100, 1)),                                                     # neither
+            sol(150, b, 4000), sol(160, b, 4500, (150, 1))]
+    s.put_ant_solutions(244, rows)
+    s.put_tracker_hour(244, 7, 400, {a: (1, 210), b: (0, 150)}, 0)
+    s.put_tracker_hour(244, 8, 500, {a: (2, 300)}, 0)
+    s.put_ant_solutions(245, solutions(30))
+    s.put_tracker_nets(244, [(a, 210, 1, 1000, 0)])
+    before, stats = s.tracker_hours(244), s.ant_solution_stats(244, [a, b], None)
+    assert s.archive_colony(245) == 1
+    assert s.archive_colony(245) == 0                                   # once
+    assert [r["tick"] for r in rows if s.ant_solution(r["tick"], 1)] == [100, 200, 300, 210, 150]
+    assert s.ant_solution(210, 1) == dict(rows[3], epoch=244)
+    assert s.ant_solution_count(244) == 7 and s.ant_solution_stats(244, [a, b], None) == stats
+    ids, hours = s._pool(244).answers()
+    assert hours == before and ids == [a, b]
+    assert s._pool(244)._rows("SELECT hex(pubkey), sol_tick, seen_at FROM answer_net") == [(a.upper(), 210, 1000)]
+    assert s.ant_solution_count(245) == 30
+    # The database's own copy of the answers goes an epoch later, the archive stays.
+    assert s.tracker_hours(244)
+    s.archive_colony(246)
+    assert not s.tracker_hours(244) and s._pool(244).answers()[1] == before
+
+
+def test_answers_without_solutions_are_archived_too(tmp_path):
+    s = Store(tmp_path / "q.db", allow_fallback=False)
+    s.put_tracker_hour(244, 7, 400, {"0a" * 32: (1, 210)}, 0)
+    assert s.archive_colony(245) == 1
+    assert s._pool(244).answers()[1][7][1] == bytes([1])
+
+
+def test_the_old_table_stays_if_a_solution_did_not_arrive(tmp_path, monkeypatch):
+    path = old_store(tmp_path, solutions(100))
+    s = Store(path, allow_fallback=False)
+    from qdr import antpool
+    monkeypatch.setattr(antpool.AntPool, "count", lambda self: 99)
+    s.move_ant_solutions()
+    assert s._conn.execute("SELECT COUNT(*) FROM ant_solutions").fetchone()[0] == 100
 
 
 def test_unused_space_goes_back_to_the_disk(tmp_path):

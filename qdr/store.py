@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, Optional
 
 from . import __version__
-from .antpool import AntPool, delete_pool, pool_epochs, pool_path
+from .antpool import AntPool, pool_epochs, pool_path
 
 # Same DATA_DIR convention as qdr.client's RPC cache, so a container mounts one
 # volume and gets both the raw cache and the store.
@@ -592,6 +592,7 @@ class Store:
         self._pools: dict[int, AntPool] = {}        # the colony's solutions, per epoch
         self._pools_lock = threading.RLock()
         self._ants_moved = False
+        self._archived: set[int] = set()
         try:
             self._conn = self._open(self.path)
         except (sqlite3.Error, OSError) as first:
@@ -1484,47 +1485,58 @@ class Store:
 
     def move_ant_solutions(self, batch: int = 50_000) -> None:
         """Once: take the solutions out of this database, where they were kept
-        until v0.25.1. The newest epoch's go to its pool file, in batches that a
-        restart continues; then the old table is dropped and the space given
-        back. Older epochs' are not needed any more. Done on the worker's first
-        use, never when a store is opened."""
+        until v0.25.1. Each epoch's go to its pool file, in batches that a
+        restart continues. Only when every one of them has arrived is the old
+        table dropped and the space given back. Done on the worker's first use,
+        never when a store is opened."""
         with self._pools_lock:
             if self._ants_moved:
                 return
             with self._lock:
                 old = self._conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ant_solutions'").fetchone()
             if old:
-                t0 = time.time()
                 src = sqlite3.connect(str(self.path), timeout=60)       # its own: nobody waits for the copy
                 src.row_factory = sqlite3.Row
+                complete = True
                 try:
                     epoch = src.execute("SELECT MAX(epoch) FROM ant_solutions").fetchone()[0]
-                    n = 0
-                    if epoch is not None:
-                        pool = self._pools.setdefault(int(epoch), AntPool(pool_path(self.path, epoch), epoch))
-                        upto = pool.meta("moved_rowid") or 0
-                        while True:
-                            rows = src.execute("SELECT rowid, * FROM ant_solutions WHERE rowid>? ORDER BY rowid LIMIT ?",
-                                               (upto, int(batch))).fetchall()
-                            if not rows:
-                                break
-                            upto = int(rows[-1]["rowid"])
-                            n += pool.put((r for r in rows if r["epoch"] == epoch), moved_rowid=upto)
-                        last = src.execute("SELECT last_tick FROM colony_scan WHERE epoch=?", (epoch,)).fetchone()
-                        if last:
-                            pool.put([], scanned_to=int(last[0]))
+                    while epoch is not None:
+                        complete = self._move_epoch(src, int(epoch), int(batch)) and complete
+                        epoch = src.execute("SELECT MAX(epoch) FROM ant_solutions WHERE epoch<?", (epoch,)).fetchone()[0]
                 finally:
                     src.close()
-                print(f"[store] {n} colony solutions of epoch {epoch} moved to their own file "
-                      f"in {time.time() - t0:.0f} s", flush=True)
-                with self._tx() as c:
-                    c.execute("DROP TABLE ant_solutions")
-                    c.execute("DROP TABLE IF EXISTS colony_scan")
+                if complete:
+                    with self._tx() as c:
+                        c.execute("DROP TABLE ant_solutions")
+                        c.execute("DROP TABLE IF EXISTS colony_scan")
             self._ants_moved = True
             try:
                 self.compact()
             except sqlite3.Error as e:      # the space is reused anyway; tried again on the next start
                 print(f"[store] could not compact the database: {e}", flush=True)
+
+    def _move_epoch(self, src: sqlite3.Connection, epoch: int, batch: int) -> bool:
+        t0 = time.time()
+        if epoch not in self._pools:
+            self._pools[epoch] = AntPool(pool_path(self.path, epoch), epoch)
+        pool = self._pools[epoch]
+        upto = pool.meta("moved_rowid") or 0
+        while True:
+            # +epoch: in the order of the table, not through the (epoch, score) index.
+            rows = src.execute("SELECT rowid, * FROM ant_solutions WHERE rowid>? AND +epoch=? ORDER BY rowid LIMIT ?",
+                               (upto, epoch, batch)).fetchall()
+            if not rows:
+                break
+            upto = int(rows[-1]["rowid"])
+            pool.put(rows, moved_rowid=upto)
+        last = src.execute("SELECT last_tick FROM colony_scan WHERE epoch=?", (epoch,)).fetchone()
+        if last and pool.meta("scanned_to") is None:
+            pool.put([], scanned_to=int(last[0]))
+        want = int(src.execute("SELECT COUNT(*) FROM ant_solutions WHERE epoch=?", (epoch,)).fetchone()[0])
+        got = pool.count()
+        print(f"[store] epoch {epoch}: {got} of {want} colony solutions in their own file "
+              f"after {time.time() - t0:.0f} s" + ("" if got >= want else " -- INCOMPLETE, the old table stays"), flush=True)
+        return got >= want
 
     def compact(self, min_free_bytes: int = 64 * 2 ** 20) -> bool:
         """Give unused space back to the disk, when it is worth it: more than
@@ -1550,7 +1562,7 @@ class Store:
         with self._pools_lock:
             self.move_ant_solutions()
             known = set(self._pools) | (set() if str(self.path) == ":memory:" else set(pool_epochs(self.path)))
-        for epoch in sorted(known, reverse=True):
+        for epoch in sorted(known, reverse=True)[:2]:       # lineages never leave their epoch
             pool = self._pool(epoch)
             row = pool.get(tick, tx_index) if pool else None
             if row:
@@ -1584,25 +1596,40 @@ class Store:
         pool = self._pool(epoch)
         return pool.score_at(pubkey, tick) if pool else None
 
-    def prune_ant_solutions(self, keep_from_epoch: int) -> int:
-        """Delete the solution files of epochs before `keep_from_epoch`.
-        Returns how many files went."""
+    def archive_colony(self, before_epoch: int) -> int:
+        """Condense the epochs before `before_epoch` into their archives
+        (AntPool.archive): the best and the answering networks with their
+        lineages, the sums, and every hour's answers stay for good. Then the
+        answers' copy in this database goes, except the last archived epoch's.
+        Returns how many epochs were archived."""
+        before_epoch, done = int(before_epoch), 0
         with self._pools_lock:
             self.move_ant_solutions()
-            known = set(self._pools) | (set() if str(self.path) == ":memory:" else set(pool_epochs(self.path)))
-            gone = [e for e in known if e < int(keep_from_epoch)]
-            for e in gone:
-                pool = self._pools.pop(e, None)
-                if pool:
-                    pool.close()
+            with self._lock:
+                known = {int(r[0]) for r in self._conn.execute("SELECT DISTINCT epoch FROM tracker_hours")}
+            known |= set(self._pools) | (set() if str(self.path) == ":memory:" else set(pool_epochs(self.path)))
+            for epoch in sorted(e for e in known if e < before_epoch and e not in self._archived):
+                pool = self._pool(epoch, create=True)
+                if not pool.meta("archived"):
+                    t0 = time.time()
+                    with self._lock:
+                        ids = [r[0] for r in self._conn.execute(
+                            "SELECT pubkey FROM tracker_ids WHERE epoch=? ORDER BY idx", (epoch,))]
+                        nets = [tuple(r) for r in self._conn.execute(
+                            "SELECT pubkey, sol_tick, sol_index, seen_at, same FROM tracker_nets WHERE epoch=?", (epoch,))]
+                    kept, seen = pool.archive(ids, self.tracker_hours(epoch), nets)
+                    done += 1
+                    print(f"[store] epoch {epoch} archived: {kept} of {seen} solutions and "
+                          f"{len(self.tracker_hours(epoch))} hours of answers kept, in {time.time() - t0:.0f} s", flush=True)
+                self._archived.add(epoch)
                 if str(self.path) != ":memory:":
-                    delete_pool(self.path, e)
-        return len(gone)
-
-    def prune_colony(self, keep_from_epoch: int) -> None:
-        with self._tx() as c:
-            c.execute("DELETE FROM colony_nets WHERE epoch < ?", (int(keep_from_epoch),))
-            c.execute("DELETE FROM colony_outputs WHERE epoch < ?", (int(keep_from_epoch),))
+                    self._pools.pop(epoch).close()
+            old = [e for e in self._archived if e < before_epoch - 1]
+            if old:
+                with self._tx() as c:
+                    for tbl in ("tracker_ids", "tracker_hours", "tracker_nets"):
+                        c.executemany(f"DELETE FROM {tbl} WHERE epoch=?", [(e,) for e in old])
+        return done
 
     def colony_scan_tick(self, epoch: int) -> Optional[int]:
         """How far the epoch's scan has read -- kept in the pool itself, so a
@@ -1782,7 +1809,7 @@ class Store:
 
     def put_tracker_hour(self, epoch: int, hour: int, close_tick: int, rows: dict, read_at: int) -> None:
         """One closed hour: rows = {pubkey: (answer, sol_tick)}. New identities
-        get the next numbers; the older epochs beyond the last two are dropped."""
+        get the next numbers. Older epochs go to their archive (archive_colony)."""
         from array import array
         with self._tx() as c:
             ids = [r[0] for r in c.execute("SELECT pubkey FROM tracker_ids WHERE epoch=? ORDER BY idx",
@@ -1802,8 +1829,6 @@ class Store:
             c.execute("INSERT OR REPLACE INTO tracker_hours (epoch,hour,close_tick,answers,ticks,read_at) "
                       "VALUES (?,?,?,?,?,?)",
                       (int(epoch), int(hour), int(close_tick), bytes(ans), ticks.tobytes(), int(read_at)))
-            for tbl in ("tracker_ids", "tracker_hours", "tracker_nets"):
-                c.execute(f"DELETE FROM {tbl} WHERE epoch < ?", (int(epoch) - 1,))
 
     def tracker_close_ticks(self, epoch: int) -> dict[int, int]:
         with self._lock:

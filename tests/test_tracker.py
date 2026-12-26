@@ -146,10 +146,13 @@ def test_summarize_without_hours(tmp_path):
     assert s["judged"] == 0 and s["fresh"] is None and s["computors"] == []
 
 
-def test_store_keeps_two_epochs(tmp_path):
+def test_store_keeps_two_epochs_and_archives_the_older(tmp_path):
     st = Store(str(tmp_path / "t.db"))
     for e in (241, 242, 243):
         st.put_tracker_hour(e, 1, 1, {pk(1): (1, 1)}, 0)
+    assert st.tracker_close_ticks(241)          # storing an hour never deletes one
+    st.archive_colony(243)
+    assert list(st._pool(241).answers()[1]) == [1]
     assert st.tracker_close_ticks(241) == {} and st.tracker_close_ticks(242) and st.tracker_close_ticks(243)
 
 
