@@ -691,7 +691,11 @@ class Tracker:
             self.epoch, self.verified = epoch, None
             self.bad = set()
             self.heal_tried = set()
-            self.store.prune_ant_solutions(keep_from_epoch=epoch - 1)
+            self.store.prune_colony(keep_from_epoch=epoch - 1)
+        # The previous epoch's solutions serve the warning signs until the
+        # prediction count of the running one begins; then they only take space.
+        rd = self.store.prediction_read()
+        self.store.prune_ant_solutions(epoch if rd and int(rd["epoch"]) >= epoch else epoch - 1)
 
         scanned = scan(self.store, bob, epoch, info.initial_tick, indexed_head(bob, info.tick))
 

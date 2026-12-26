@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sqlite3
 import tempfile
 import threading
@@ -32,6 +33,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, Optional
 
 from . import __version__
+from .antpool import AntPool, delete_pool, pool_epochs, pool_path
 
 # Same DATA_DIR convention as qdr.client's RPC cache, so a container mounts one
 # volume and gets both the raw cache and the store.
@@ -280,30 +282,8 @@ CREATE TABLE IF NOT EXISTS btc_hours (
 );
 CREATE INDEX IF NOT EXISTS ix_btc_hours_epoch ON btc_hours(epoch, hour);
 
--- The ant colony's accepted solutions, read from the ANT_SOLU messages in a
--- Bob node's tick logs (qdr/colony.py). Each names its parent by (tick,
--- transaction index), so the lineage of any network can be walked back to its
--- identity's root and rebuilt with qubic/core's reference scorer
--- (tools/replayer). Kept for the running and the previous epoch only.
-CREATE TABLE IF NOT EXISTS ant_solutions (
-    tick         INTEGER NOT NULL,
-    tx_index     INTEGER NOT NULL,
-    epoch        INTEGER NOT NULL,
-    pubkey       TEXT NOT NULL,     -- hex, 32 bytes
-    nonce        TEXT NOT NULL,     -- hex, 32 bytes
-    parent_tick  INTEGER NOT NULL,  -- (0, 4294967295) = the identity's root
-    parent_index INTEGER NOT NULL,
-    anchor_tick  INTEGER NOT NULL,
-    score        INTEGER NOT NULL,  -- error the node recomputed
-    PRIMARY KEY (tick, tx_index)
-);
-CREATE INDEX IF NOT EXISTS ix_ant_solutions_score ON ant_solutions(epoch, score);
-
--- How far the colony scan has read, per epoch.
-CREATE TABLE IF NOT EXISTS colony_scan (
-    epoch      INTEGER PRIMARY KEY,
-    last_tick  INTEGER NOT NULL
-);
+-- (The ant colony's accepted solutions live in files of their own, one per
+-- epoch: qdr/antpool.py.)
 
 -- K12(anchorTick || K12(TickData)) per anchor tick: 139 KB of tick data read
 -- from a peer once, 32 bytes kept.
@@ -609,6 +589,9 @@ class Store:
         self.configured_path = Path(path)
         self.degraded_reason: Optional[str] = None
         self._lock = threading.RLock()
+        self._pools: dict[int, AntPool] = {}        # the colony's solutions, per epoch
+        self._pools_lock = threading.RLock()
+        self._ants_moved = False
         try:
             self._conn = self._open(self.path)
         except (sqlite3.Error, OSError) as first:
@@ -681,6 +664,10 @@ class Store:
                 raise
 
     def close(self) -> None:
+        with self._pools_lock:
+            for p in self._pools.values():
+                p.close()
+            self._pools = {}
         with self._lock:
             self._conn.close()
 
@@ -1478,90 +1465,153 @@ class Store:
         return [dict(r) for r in rows]
 
     # -- ant colony: solutions, rebuilt networks, calls ----------------------
+    # The solutions are in files of their own, one per epoch (qdr/antpool.py).
+    # Only the worker uses them; the API reads what the worker derives.
+
+    def _pool(self, epoch: int, create: bool = False) -> Optional[AntPool]:
+        """The epoch's pool, or None if it has none (and none is to be created)."""
+        epoch = int(epoch)
+        with self._pools_lock:
+            self.move_ant_solutions()
+            pool = self._pools.get(epoch)
+            if pool is None:
+                memory = str(self.path) == ":memory:"
+                path = self.path if memory else pool_path(self.path, epoch)
+                if not create and (memory or not path.exists()):
+                    return None
+                pool = self._pools[epoch] = AntPool(path, epoch)
+            return pool
+
+    def move_ant_solutions(self, batch: int = 50_000) -> None:
+        """Once: take the solutions out of this database, where they were kept
+        until v0.25.1. The newest epoch's go to its pool file, in batches that a
+        restart continues; then the old table is dropped and the space given
+        back. Older epochs' are not needed any more. Done on the worker's first
+        use, never when a store is opened."""
+        with self._pools_lock:
+            if self._ants_moved:
+                return
+            with self._lock:
+                old = self._conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ant_solutions'").fetchone()
+            if old:
+                t0 = time.time()
+                src = sqlite3.connect(str(self.path), timeout=60)       # its own: nobody waits for the copy
+                src.row_factory = sqlite3.Row
+                try:
+                    epoch = src.execute("SELECT MAX(epoch) FROM ant_solutions").fetchone()[0]
+                    n = 0
+                    if epoch is not None:
+                        pool = self._pools.setdefault(int(epoch), AntPool(pool_path(self.path, epoch), epoch))
+                        upto = pool.meta("moved_rowid") or 0
+                        while True:
+                            rows = src.execute("SELECT rowid, * FROM ant_solutions WHERE rowid>? ORDER BY rowid LIMIT ?",
+                                               (upto, int(batch))).fetchall()
+                            if not rows:
+                                break
+                            upto = int(rows[-1]["rowid"])
+                            n += pool.put((r for r in rows if r["epoch"] == epoch), moved_rowid=upto)
+                        last = src.execute("SELECT last_tick FROM colony_scan WHERE epoch=?", (epoch,)).fetchone()
+                        if last:
+                            pool.put([], scanned_to=int(last[0]))
+                finally:
+                    src.close()
+                print(f"[store] {n} colony solutions of epoch {epoch} moved to their own file "
+                      f"in {time.time() - t0:.0f} s", flush=True)
+                with self._tx() as c:
+                    c.execute("DROP TABLE ant_solutions")
+                    c.execute("DROP TABLE IF EXISTS colony_scan")
+            self._ants_moved = True
+            try:
+                self.compact()
+            except sqlite3.Error as e:      # the space is reused anyway; tried again on the next start
+                print(f"[store] could not compact the database: {e}", flush=True)
+
+    def compact(self, min_free_bytes: int = 64 * 2 ** 20) -> bool:
+        """Give unused space back to the disk, when it is worth it: more than
+        `min_free_bytes` and a quarter of the file."""
+        with self._lock:
+            def pragma(name: str) -> int:
+                return int(self._conn.execute(f"PRAGMA {name}").fetchone()[0])
+            size, free = pragma("page_count"), pragma("freelist_count")
+            page = pragma("page_size")
+            if free * page < min_free_bytes or free * 4 < size:
+                return False
+            t0 = time.time()
+            self._conn.execute("VACUUM")
+            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            print(f"[store] database compacted from {size * page / 2 ** 20:.0f} to "
+                  f"{pragma('page_count') * page / 2 ** 20:.0f} MB in {time.time() - t0:.0f} s", flush=True)
+            return True
+
     def put_ant_solutions(self, epoch: int, rows: list[dict]) -> int:
-        with self._tx() as c:
-            n = 0
-            for r in rows:
-                cur = c.execute(
-                    "INSERT OR IGNORE INTO ant_solutions (tick,tx_index,epoch,pubkey,nonce,"
-                    "parent_tick,parent_index,anchor_tick,score) VALUES (?,?,?,?,?,?,?,?,?)",
-                    (int(r["tick"]), int(r["tx_index"]), int(epoch), r["pubkey"], r["nonce"],
-                     int(r["parent_tick"]), int(r["parent_index"]), int(r["anchor_tick"]),
-                     int(r["score"])))
-                n += cur.rowcount or 0
-        return n
+        return self._pool(epoch, create=True).put(rows)
 
     def ant_solution(self, tick: int, tx_index: int) -> Optional[dict]:
-        with self._lock:
-            r = self._conn.execute("SELECT * FROM ant_solutions WHERE tick=? AND tx_index=?",
-                                   (int(tick), int(tx_index))).fetchone()
-        return dict(r) if r else None
-
-    def best_ant_solutions(self, epoch: int, limit: int = 1) -> list[dict]:
-        """Lowest logged error first; among equals, the newest."""
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT * FROM ant_solutions WHERE epoch=? ORDER BY score ASC, tick DESC LIMIT ?",
-                (int(epoch), int(limit))).fetchall()
-        return [dict(r) for r in rows]
+        with self._pools_lock:
+            self.move_ant_solutions()
+            known = set(self._pools) | (set() if str(self.path) == ":memory:" else set(pool_epochs(self.path)))
+        for epoch in sorted(known, reverse=True):
+            pool = self._pool(epoch)
+            row = pool.get(tick, tx_index) if pool else None
+            if row:
+                return row
+        return None
 
     def ant_solution_pubkeys(self, epoch: int, limit: int = 8192) -> list[str]:
         """Every identity that published an ant-colony solution in `epoch`,
         best score first (hex public keys)."""
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT pubkey FROM ant_solutions WHERE epoch=? GROUP BY pubkey ORDER BY MIN(score) ASC LIMIT ?",
-                (int(epoch), int(limit))).fetchall()
-        return [r[0] for r in rows]
+        pool = self._pool(epoch)
+        return pool.pubkeys(limit) if pool else []
 
-    def best_ant_solutions_per_identity(self, epoch: int, limit: int, scan_cap: int = 200_000) -> list[dict]:
+    def best_ant_solutions_per_identity(self, epoch: int, limit: int) -> list[dict]:
         """The best solution of each identity (lowest error; among equals the
-        newest), best identities first -- one tip per tree.
-
-        Walks the (epoch, score) index in score order and stops at `limit`
-        identities. A window function over the epoch sorted every row: 54 s for
-        3 M solutions on a desktop (2026-11-24), and an epoch holds millions,
-        which stalled the v0.17.0 tracker on report.qubic.tools.
-        """
-        out: list[dict] = []
-        seen: set = set()
-        with self._lock:
-            cur = self._conn.execute(
-                "SELECT * FROM ant_solutions WHERE epoch=? ORDER BY score ASC, tick DESC", (int(epoch),))
-            for n, r in enumerate(cur):
-                if r["pubkey"] not in seen:
-                    seen.add(r["pubkey"])
-                    out.append(dict(r))
-                    if len(out) >= int(limit):
-                        break
-                if n >= scan_cap:
-                    break
-            cur.close()
-        return out
+        newest), best identities first -- one tip per tree."""
+        pool = self._pool(epoch)
+        return pool.best_per_identity(limit) if pool else []
 
     def ant_solution_count(self, epoch: int) -> int:
-        with self._lock:
-            r = self._conn.execute("SELECT COUNT(*) FROM ant_solutions WHERE epoch=?", (int(epoch),)).fetchone()
-        return int(r[0])
+        pool = self._pool(epoch)
+        return pool.count() if pool else 0
+
+    def ant_solution_stats(self, epoch: int, pubkeys: list[str], since_tick: Optional[int]) -> dict:
+        """Per identity: best (lowest) error, best error up to `since_tick`, and
+        solutions after it."""
+        pool = self._pool(epoch)
+        return pool.stats(pubkeys, since_tick) if pool else {}
+
+    def ant_solution_score(self, epoch: int, pubkey: str, tick: int) -> Optional[int]:
+        """The error of an identity's solution in `tick` (the best, should it have two)."""
+        pool = self._pool(epoch)
+        return pool.score_at(pubkey, tick) if pool else None
 
     def prune_ant_solutions(self, keep_from_epoch: int) -> int:
+        """Delete the solution files of epochs before `keep_from_epoch`.
+        Returns how many files went."""
+        with self._pools_lock:
+            self.move_ant_solutions()
+            known = set(self._pools) | (set() if str(self.path) == ":memory:" else set(pool_epochs(self.path)))
+            gone = [e for e in known if e < int(keep_from_epoch)]
+            for e in gone:
+                pool = self._pools.pop(e, None)
+                if pool:
+                    pool.close()
+                if str(self.path) != ":memory:":
+                    delete_pool(self.path, e)
+        return len(gone)
+
+    def prune_colony(self, keep_from_epoch: int) -> None:
         with self._tx() as c:
-            n = c.execute("DELETE FROM ant_solutions WHERE epoch < ?", (int(keep_from_epoch),)).rowcount or 0
             c.execute("DELETE FROM colony_nets WHERE epoch < ?", (int(keep_from_epoch),))
             c.execute("DELETE FROM colony_outputs WHERE epoch < ?", (int(keep_from_epoch),))
-            c.execute("DELETE FROM colony_scan WHERE epoch < ?", (int(keep_from_epoch),))
-        return n
 
     def colony_scan_tick(self, epoch: int) -> Optional[int]:
-        with self._lock:
-            r = self._conn.execute("SELECT last_tick FROM colony_scan WHERE epoch=?", (int(epoch),)).fetchone()
-        return int(r[0]) if r else None
+        """How far the epoch's scan has read -- kept in the pool itself, so a
+        pool that is gone is read again from the start."""
+        pool = self._pool(epoch)
+        return pool.meta("scanned_to") if pool else None
 
     def set_colony_scan_tick(self, epoch: int, last_tick: int) -> None:
-        with self._tx() as c:
-            c.execute("INSERT INTO colony_scan (epoch,last_tick) VALUES (?,?) "
-                      "ON CONFLICT(epoch) DO UPDATE SET last_tick=excluded.last_tick",
-                      (int(epoch), int(last_tick)))
+        self._pool(epoch, create=True).put([], scanned_to=int(last_tick))
 
     def colony_anchor(self, tick: int) -> Optional[str]:
         with self._lock:
@@ -1787,36 +1837,6 @@ class Store:
                                       "WHERE epoch=? AND seen_at>=? GROUP BY pubkey",
                                       (int(epoch), int(since))).fetchall()
         return {r[0]: [int(r[1]), int(r[2] or 0)] for r in rows}
-
-    def ensure_tracker_index(self) -> None:
-        """The tracker's per-identity lookups in ant_solutions. Built by the
-        worker's tracker thread, never when a store is opened: over an epoch of
-        solutions (millions of rows) it takes a while the first time, and on
-        2026-12-23 building it at open made the API fall back to an empty store."""
-        with self._tx() as c:
-            c.execute("CREATE INDEX IF NOT EXISTS ix_ant_solutions_pubkey ON ant_solutions(pubkey, epoch, tick)")
-
-    def ant_solution_stats(self, epoch: int, pubkeys: list[str], since_tick: Optional[int]) -> dict:
-        """Per identity: best (lowest) error, best error up to `since_tick`, and
-        solutions after it."""
-        out = {}
-        st = int(since_tick) if since_tick is not None else 1 << 62
-        for pk in pubkeys:
-            with self._lock:        # per identity, so the API and other threads interleave
-                r = self._conn.execute(
-                    "SELECT MIN(score), MIN(CASE WHEN tick<=? THEN score END), SUM(tick>?) "
-                    "FROM ant_solutions WHERE pubkey=? AND epoch=?", (st, st, pk, int(epoch))).fetchone()
-            if r and r[0] is not None:
-                out[pk] = {"best": int(r[0]), "best_before": None if r[1] is None else int(r[1]),
-                           "since": int(r[2] or 0)}
-        return out
-
-    def ant_solution_score(self, epoch: int, pubkey: str, tick: int) -> Optional[int]:
-        """The error of an identity's solution in `tick` (the best, should it have two)."""
-        with self._lock:
-            r = self._conn.execute("SELECT MIN(score) FROM ant_solutions WHERE pubkey=? AND epoch=? AND tick=?",
-                                   (pubkey, int(epoch), int(tick))).fetchone()
-        return None if not r or r[0] is None else int(r[0])
 
     def set_tracker_status(self, state: dict, at: int) -> None:
         import json as _json
@@ -2502,12 +2522,23 @@ class Store:
         with self._lock:
             return int(self._conn.execute("SELECT COUNT(*) FROM reports").fetchone()[0] or 0)
 
+    def file_sizes_mb(self) -> dict:
+        """Size of every database file next to the store, and the disk's free space."""
+        try:
+            out = {f.name: round(f.stat().st_size / 2 ** 20, 1)
+                   for f in sorted(self.path.parent.glob(f"{self.path.stem}*.db*"))}
+            out["disk_free"] = round(shutil.disk_usage(self.path.parent).free / 2 ** 20)
+            return out
+        except OSError:
+            return {}
+
     def stats(self) -> dict:
         with self._lock:
             def one(q: str, *a) -> int:
                 return int(self._conn.execute(q, a).fetchone()[0] or 0)
             return {
                 "db": str(self.path),
+                "db_mb": self.file_sizes_mb(),
                 "epochs": one("SELECT COUNT(*) FROM epochs"),
                 "sealed": one("SELECT COUNT(*) FROM epochs WHERE status=?", STATUS_SEALED),
                 "partial": one("SELECT COUNT(*) FROM epochs WHERE status=?", STATUS_PARTIAL),
