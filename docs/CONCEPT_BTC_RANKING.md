@@ -775,3 +775,40 @@ Unchanged: the deadline (60 minutes), the switch, 50 correct hours, messages 82�
 official count. Whether the hit rates change with the new design can only be seen in the data, from
 about Sunday (section 15: the first 24 hours are pretraining, the 100-hour window is full after about
 four days).
+
+## 17. Hours the network stood still in, and CFB's own network for the calls (v0.25.0, 2026-12-26)
+
+**Occasion (Discord, 26 Dec).** On 25 Dec the network stood still for hours. Come-from-Beyond the next morning:
+
+> Exclude missing hours from any result, otherwise it will taint it making the result useless from scientific point of view
+
+> We cannot include hours past hour 123 into our statistics and we cannot use 25 hours because 7 of them
+> were missing or picked up by EXP formula. This epoch result is ruined
+
+**How such an hour is recognised.** After a restart the oracle stores the hours that passed one right
+after the other. In the price series of epochs 240–245 (931 hours, read from a node) they lie 10–15 ticks
+apart; the closest of all other hours are 985 apart. An hour stored less than 100 ticks after the one before
+it is a standstill hour (`antask.standstill_hours`). In epoch 245 these are hours 41210–41216, 25 Dec 13:00
+to 20:00 UTC: 7, the number CFB names. Three more lie at the start of the price feed on 18 Nov.
+
+**What was built.** These hours count in nothing this page computes: our calls and their hit rates, the
+48-hour window that chooses the network, the vote, the consensus, the official #1's and the 24-hour leader's
+hit rates, the last 100 hours, the warning signs. Windows reach further back instead. A streak still ends at
+such an hour, because it means hours in a row.
+
+**What stays.** The core counted these hours, with answers nobody could renew. Its ranking and counters are
+shown as the node reports them, and the check of our rebuild against the node includes the hours. Hour 41217
+(20:00 to 21:00 UTC) stays counted: the network was running again for most of it, although its deadline
+fell into the standstill. The first 24 hours and the hours after 123 stay counted too; CFB leaves them out
+of his statistics, this page only marks the pretraining (section 15).
+
+**CFB's network for the calls.** The same morning he wrote: "Let's use Intelligent Tissue for post-processing of computors' models answers and let that IT derive the calls", and later: "Computors produce raw data which need to be interpreted to generate colony's call. So far we have been using different formulas. I'm coding ANN now which will be doing that instead." For test training he
+asked for epoch 244, hours 24–123, computors only: 676 × 100 answers (0 up, 1 down, 2 none) and 100 price
+moves (0 up, 1 down by at least 0.5 %, 2 otherwise). QubicChurch delivered both. Our own tables, built from
+the PRED_ANS logs saved on 23 Dec and the on-chain prices, agree in all 100 price moves and in the 14
+computors without a network. The full answers table was not compared, because we have only a picture of it.
+28 of the 100 hours moved by 0.5 % or more (12 up, 16 down), so there are 28 examples with a direction for
+676 inputs. Whether such a network predicts anything has to be shown on hours it was not trained on.
+
+**Limit found on the way.** The two public Bob nodes we use no longer served epoch 244's logs on 26 Dec; on
+23 Dec they still did. Data of an epoch has to be saved before or soon after it ends.

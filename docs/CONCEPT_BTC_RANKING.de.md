@@ -804,3 +804,46 @@ Unverändert: die Frist (60 Minuten), das Umschalten, 50 richtige Stunden, die N
 100-Stunden-Panel und die offizielle Zählung. Ob sich die Trefferquoten mit dem neuen Design ändern,
 zeigen erst die Daten, etwa ab Sonntag (Abschnitt 15: die ersten 24 Stunden sind Vortraining, das
 100-Stunden-Fenster ist nach etwa vier Tagen voll).
+
+## 17. Stunden im Stillstand und CFBs eigenes Netz für die Tipps (v0.25.0, 2026-12-26)
+
+**Anlass (Discord, 26. Dez.).** Am 25. Dez. stand das Netzwerk stundenlang still. Come-from-Beyond am
+nächsten Morgen:
+
+> Exclude missing hours from any result, otherwise it will taint it making the result useless from scientific point of view
+
+> We cannot include hours past hour 123 into our statistics and we cannot use 25 hours because 7 of them
+> were missing or picked up by EXP formula. This epoch result is ruined
+
+**Woran eine solche Stunde erkannt wird.** Nach einem Neustart speichert das Oracle die vergangenen Stunden
+direkt hintereinander. In der Preisreihe der Epochen 240–245 (931 Stunden, von einem Node gelesen) liegen sie
+10–15 Ticks auseinander, alle anderen Stunden mindestens 985. Eine Stunde, die weniger als 100 Ticks nach der
+vorigen gespeichert wurde, gilt als Stillstandsstunde (`antask.standstill_hours`). In Epoche 245 sind das die
+Stunden 41210–41216, 25. Dez. 13:00 bis 20:00 UTC: 7, die Zahl, die auch CFB nennt. Drei weitere liegen am
+Start der Preisreihe am 18. Nov.
+
+**Umgesetzt.** Diese Stunden zählen in nichts, was diese Seite berechnet: unsere Tipps und ihre
+Trefferquoten, das 48-Stunden-Fenster zur Auswahl des Netzes, die Abstimmung, der Konsens, die Trefferquoten
+der offiziellen Nr. 1 und des 24-Stunden-Besten, die letzten 100 Stunden, die Warnzeichen. Die Fenster
+reichen dafür weiter zurück. Eine Serie endet an einer solchen Stunde weiterhin, denn sie meint Stunden
+hintereinander.
+
+**Was bleibt.** Der Core hat diese Stunden gezählt, mit Antworten, die niemand erneuern konnte. Seine
+Rangliste und Zähler stehen da, wie der Node sie meldet, und der Abgleich unseres Nachbaus mit dem Node
+enthält die Stunden. Stunde 41217 (20:00 bis 21:00 UTC) zählt weiter: Das Netzwerk lief den größten Teil
+davon wieder, auch wenn ihr Annahmeschluss in den Stillstand fiel. Auch die ersten 24 Stunden und die Stunden
+nach 123 zählen weiter; CFB lässt sie aus seiner Statistik weg, diese Seite markiert nur das Vortraining
+(Abschnitt 15).
+
+**CFBs Netz für die Tipps.** Am selben Morgen schrieb er: „Let's use Intelligent Tissue for post-processing of computors' models answers and let that IT derive the calls“, später: „Computors produce raw data which need to be interpreted to generate colony's call. So far we have been using different formulas. I'm coding ANN now which will be doing that instead.“ Zum Testtraining bat er um
+Epoche 244, Stunden 24–123, nur Computoren: 676 × 100 Antworten (0 rauf, 1 runter, 2 keine) und 100
+Kursbewegungen (0 rauf, 1 runter um mindestens 0,5 %, sonst 2). QubicChurch lieferte beides. Unsere eigenen
+Tabellen, gebaut aus den am 23. Dez. gesicherten PRED_ANS-Logs und den on-chain gespeicherten Kursen, stimmen
+in allen 100 Kursbewegungen und bei den 14 Computoren ohne Netz überein. Die ganze Antworttabelle wurde nicht
+verglichen, weil uns davon nur ein Bild vorliegt. 28 der 100 Stunden bewegten sich um mindestens 0,5 % (12
+rauf, 16 runter); es gibt also 28 Beispiele mit Richtung bei 676 Eingängen. Ob ein solches Netz etwas
+vorhersagt, muss sich an Stunden zeigen, mit denen es nicht trainiert wurde.
+
+**Nebenbei gefunden.** Die beiden öffentlichen Bob-Nodes, die wir nutzen, lieferten die Logs der Epoche 244
+am 26. Dez. nicht mehr; am 23. Dez. taten sie es noch. Daten einer Epoche müssen vor oder kurz nach ihrem
+Ende gesichert werden.

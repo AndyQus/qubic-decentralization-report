@@ -367,9 +367,9 @@ def test_a_missing_ancestor_is_read_again_from_its_tick(tmp_path):
 
 
 def test_the_overview_sums_prices_moves_and_calls(client):
-    hours = [{"hour": BASE + 1, "up": False, "live": True, "append_tick": 1, "price": 100.0},
-             {"hour": BASE + 2, "up": True, "live": True, "append_tick": 2, "price": 110.0},
-             {"hour": BASE + 3, "up": False, "live": True, "append_tick": 3, "price": 99.0}]
+    hours = [{"hour": BASE + 1, "up": False, "live": True, "append_tick": 3000, "price": 100.0},
+             {"hour": BASE + 2, "up": True, "live": True, "append_tick": 6000, "price": 110.0},
+             {"hour": BASE + 3, "up": False, "live": True, "append_tick": 9000, "price": 99.0}]
     client.store.put_btc_hours(240, hours, seen_at=1)
     client.store.put_btc_call(_call(BASE + 2, 1))      # hit
     client.store.put_btc_call(_call(BASE + 3, 1))      # miss
@@ -401,7 +401,7 @@ def test_an_old_store_gains_the_price_column(tmp_path):
 
 # -- the accuracy rule (CFB, 2026-11-24; docs/CONCEPT_BTC_RANKING.de.md) -------------
 
-def _hours_pts(ups, first_tick=1000, step=10):
+def _hours_pts(ups, first_tick=1000, step=1000):
     """Live hours BASE+1.. with targets `ups`, each stored `step` ticks after the last."""
     return [{"hour": BASE + 1 + j, "j": j, "up": u, "append_tick": first_tick + j * step}
             for j, u in enumerate(ups)]
@@ -416,10 +416,10 @@ def test_hour_points_map_emits_targets_and_append_ticks():
 
 
 def test_a_network_is_judged_only_on_hours_it_could_not_have_known():
-    hours = _hours_pts([1, 1, 1, 1, 1, 1])           # stored in ticks 1000, 1010, ... 1050
-    # Born in tick 1015: after hour j=1 was stored (1010), before j=2 (1020).
+    hours = _hours_pts([1, 1, 1, 1, 1, 1])           # stored in ticks 1000, 2000, ... 6000
+    # Born in tick 2500: after hour j=1 was stored (2000), before j=2 (3000).
     # Hour h counts if h-2 was stored after its birth: h-2 = j=2 -> h = j=4, j=5.
-    rec = colony.net_record("111111", 1015, hours, window_h=48)
+    rec = colony.net_record("111111", 2500, hours, window_h=48)
     assert rec == {"hits": 2, "misses": 0, "abstained": 0, "decided": 2}
     # A network born before every hour still never counts the first two live
     # hours: the hour two before them is not a live hour.
@@ -437,8 +437,8 @@ def test_unsure_and_missing_outputs_are_abstentions_and_the_window_rolls():
 
 def test_the_strip_marks_every_window_hour_and_matches_the_record():
     hours = _hours_pts([1, 0, 1, 0, 1, 0])
-    # Born in tick 1015: j0..j3 not counted (h-2 stored before birth or no h-2).
-    assert colony.net_strip("000102", 1015, hours, window_h=48) == "....0?"   # j4 up, called down
+    # Born in tick 2500: j0..j3 not counted (h-2 stored before birth or no h-2).
+    assert colony.net_strip("000102", 2500, hours, window_h=48) == "....0?"   # j4 up, called down
     s = colony.net_strip("1012", 1, hours, window_h=48)
     assert s == "..1???"
     rec = colony.net_record("1012", 1, hours, window_h=48)
@@ -699,3 +699,41 @@ def test_api_tracker_carries_the_link_summary(tmp_path):
     store.set_tracker_status({"epoch": 245, "judged": 5}, 1)
     t = server._tracker(store)
     assert t["judged"] == 5 and t["links"]["identities"] == 3
+
+
+# -- hours the network stood still in (CFB, 2026-12-26) ----------------------------------
+
+def test_standstill_hours_are_those_stored_right_after_the_hour_before():
+    from qdr import antask
+    # Epoch 245, 2026-12-25: the real append ticks around the standstill.
+    ticks = {41208: 94567576, 41209: 94568726, 41210: 94568736, 41211: 94568746, 41212: 94568756, 41213: 94568766,
+             41214: 94568781, 41215: 94568791, 41216: 94568801, 41217: 94571506, 41218: 94575041}
+    rows = [{"hour": h, "append_tick": t} for h, t in ticks.items()]
+    assert antask.standstill_hours(rows) == set(range(41210, 41217))
+    # An unknown tick, its own or the previous one, never makes a standstill hour.
+    assert antask.standstill_hours([{"hour": 1, "append_tick": None}, {"hour": 2, "append_tick": 5},
+                                    {"hour": 4, "append_tick": 6}, {"hour": 5}]) == set()
+
+
+def test_the_window_skips_standstill_hours_and_reaches_further_back():
+    hours = _hours_pts([1, 1, 1, 1, 0, 1])
+    hours[4]["append_tick"] = hours[3]["append_tick"] + 10
+    assert [h["j"] for h in colony.window_hours(hours, 3)] == [2, 3, 5]
+    # j4 (missed) counts for nothing
+    assert colony.net_record("111111", 1, hours, window_h=48) == {"hits": 3, "misses": 0, "abstained": 0, "decided": 3}
+
+
+def test_a_call_for_a_standstill_hour_counts_nowhere(client):
+    hours = [{"hour": BASE + 1, "up": True, "live": True, "append_tick": 3000, "price": 100.0},
+             {"hour": BASE + 2, "up": True, "live": True, "append_tick": 6000, "price": 110.0},
+             {"hour": BASE + 3, "up": False, "live": True, "append_tick": 6010, "price": 99.0}]
+    client.store.put_btc_hours(240, hours, seen_at=1)
+    client.store.put_btc_call(_call(BASE + 2, 1))      # hit
+    client.store.put_btc_call(_call(BASE + 3, 1))      # would be a miss
+    rows = {r["hour"]: r for r in client.get("/v1/btc/overview?group=hour").json()["rows"]}
+    assert rows[BASE + 3]["standstill"] is True and rows[BASE + 3]["hit"] is None and rows[BASE + 3]["call"] == 1
+    assert rows[BASE + 2]["standstill"] is False and rows[BASE + 2]["hit"] is True
+    ep = client.get("/v1/btc/overview?group=epoch").json()["rows"][0]
+    assert (ep["hours"], ep["calls"], ep["hits"]) == (3, 1, 1)
+    st = client.get("/v1/btc").json()["stats"]["epoch"]
+    assert (st["calls"], st["hits"], st["unsure"]) == (1, 1, 0)

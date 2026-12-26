@@ -220,7 +220,7 @@ def is_computor(r: dict) -> bool:
 
 
 def _counted(targets: dict) -> list[int]:
-    """The hours that count, oldest first: stored, with a price of their own."""
+    """The hours the core counts, oldest first: stored, with a price of their own."""
     return sorted(h for h, t in targets.items() if not t.get("filled"))
 
 
@@ -332,12 +332,13 @@ def last_window(rows: list[dict], ctrs: dict[str, "Counters"], closed: list[int]
 
 
 def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: int, final_only: bool,
-          counted: Optional[list[int]] = None) -> dict:
+          counted: Optional[list[int]] = None, ctrs24: Optional[dict[str, Counters]] = None) -> dict:
     """One hour as the core sees it: which computors take part, how they
     answered, the answer of the computor leading its accuracy ranking when the
     hour closed, and -- given `counted` -- the 24-hour leader among computors
     and candidates. `final_only`: count only replies read after the deadline
-    (a closed hour)."""
+    (a closed hour). `ctrs` count as the core does; `ctrs24` belong to `counted`
+    (without the hours the network stood still in), default the same."""
     dl = deadline_at(hour, deadline_s)
     every = [r for r in rows if int(r["first_hour"]) <= hour and answer(r, hour) is not None]
     every_use = [r for r in every if int(r["read_at"]) >= dl] if final_only else every
@@ -365,7 +366,7 @@ def tally(rows: list[dict], hour: int, ctrs: dict[str, Counters], deadline_s: in
             "agree": agree,
             "consensus": side if side is not None and agree >= AGREEMENT else (2 if votes else None),
             "leader": leader, "candidates": len(every) - len(part),   # like participants: before the final filter
-            "leader24": leader24(every_use, hour, ctrs, counted, deadline_s) if counted is not None else None}
+            "leader24": leader24(every_use, hour, ctrs24 or ctrs, counted, deadline_s) if counted is not None else None}
 
 
 def _judge(call: Optional[int], up) -> Optional[bool]:
@@ -408,8 +409,15 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
         return dict(out, ranking=[], hours=[], open=[], stats=None, check=None)
 
     targets = {int(h["hour"]): h for h in btc_hours if int(h["epoch"]) == epoch}
-    counted = _counted(targets)
-    ctrs = {r["pubkey"]: Counters(r, targets, counted) for r in rows}
+    core_counted = _counted(targets)
+    ctrs = {r["pubkey"]: Counters(r, targets, core_counted) for r in rows}
+    # The core also counted the hours the network stood still in, with answers
+    # nobody could renew. Its own ranking and counters stay as they are; every
+    # rate and window computed here leaves those hours out (CFB, 2026-12-26).
+    gone = antask.standstill_hours(list(targets.values()))
+    counted = [h for h in core_counted if h not in gone]
+    ctrs24 = {r["pubkey"]: Counters(r, targets, counted) for r in rows} if gone else ctrs
+    out["standstill"] = sorted(gone)
 
     # The core's ranking now, from the node's own counters: ranked by accuracy
     # first, then the rest (which the core orders by training score).
@@ -436,9 +444,9 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
     hours_out = []
     h = first
     while deadline_at(h, deadline_s) <= last and h - base <= SLOTS:
-        t = tally(rows, h, ctrs, deadline_s, final_only=True, counted=counted)
+        t = tally(rows, h, ctrs, deadline_s, final_only=True, counted=counted, ctrs24=ctrs24)
         tgt = targets.get(h)
-        up = None if tgt is None or tgt.get("filled") else int(tgt["up"])
+        up = None if tgt is None or tgt.get("filled") or h in gone else int(tgt["up"])
         lead = t["leader"]["answer"] if t["leader"] else None
         lead24 = t["leader24"]["answer"] if t["leader24"] else None
         t.update(up=up, leader_hit=_judge(lead, up), majority_hit=_judge(t["majority"], up),
@@ -449,7 +457,7 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
     for h in ahead:
         if any(x["hour"] == h for x in hours_out):
             continue
-        t = tally(rows, h, ctrs, deadline_s, final_only=False, counted=counted)
+        t = tally(rows, h, ctrs, deadline_s, final_only=False, counted=counted, ctrs24=ctrs24)
         t["closes_at"] = deadline_at(h, deadline_s)
         open_.append(t)
 
@@ -482,5 +490,5 @@ def view(store, btc_hours: list[dict], ours: dict, running_hour: Optional[int],
     # The last 100 closed counted hours, a panel of its own (CFB, 2026-12-09).
     closed = [h for h in counted if deadline_at(h, deadline_s) <= last]
     return dict(out, ranking=ranking, ranked=sum(1 for r in seats if int(r["correct"]) >= MIN_CORRECT),
-                hours=hours_out, open=open_, stats=stats, check=check(rows, targets, counted),
-                last100=last_window(rows, ctrs, closed))
+                hours=hours_out, open=open_, stats=stats, check=check(rows, targets, core_counted),
+                last100=last_window(rows, ctrs24, closed))

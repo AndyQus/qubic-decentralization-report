@@ -150,6 +150,12 @@ Die Netze beginnen jede Epoche neu (Mittwoch 12:00 UTC). Nach Come-from-Beyond s
 ersten 24 Stunden noch keine Vorhersage. Die Seite markiert diese Stunden („Vortraining bis …“, oranger
 Rand im Stundenstreifen), zeigt und zählt sie aber weiterhin.
 
+### Stunden, in denen das Netzwerk stillstand
+
+Steht das Netzwerk still, konnte niemand seine Antworten erneuern. Solche Stunden sind im Stundenstreifen
+schraffiert („nicht gezählt“) und zählen in keiner Trefferquote dieser Seite. Nur die eigene Rangliste des
+Cores enthält sie, weil der Core sie mitzählt.
+
 ### Die offizielle Zählung (Core)
 
 Seit Core v1.314.0 zählt das Netzwerk die Vorhersagen selbst, für jeden Computor und seit Epoche 243 auch
@@ -243,6 +249,7 @@ Per Pull Request im GitHub-Repository; der Link „GitHub“ steht unten auf der
 | BTC: die letzten Stunden vor dem Epochenwechsel ohne Tipp (Tooltip „168 Stunden“) | Jede Epoche hat Platz für 168 Stunden-Tipps; die Stunden danach bis zum Wechsel bekommen keinen, auch nicht im Netzwerk selbst. | Nichts; mit der neuen Epoche geht es weiter. |
 | BTC: nach einem Epochenwechsel länger kein Tipp | Meist hat eine neue qubic/core-Version die Netze geändert, und der Nachbau dieser Seite muss nachziehen. Die Seite zeigt dann absichtlich keinen Tipp statt eines falschen. | Unten in **Änderungen** bzw. in `CORE_RELEASES.de.md` nachsehen. |
 | BTC: oranger Rand, „Vortraining“ | Die ersten 24 Stunden der Epoche, siehe oben. | Diese Tipps mit Vorsicht lesen. |
+| BTC: schraffierte Stunde, „nicht gezählt“ | Das Netzwerk stand in dieser Stunde still. | Nichts; sie zählt in keiner Trefferquote. |
 | Schraffierte oder graue Felder, Lücken in Kurven | Nicht gemessen. | Nichts; eine Lücke ist eine Lücke in der Messung, kein Fehler der Anzeige. |
 | Mining: „kein Node antwortet“ | Kein Qubic-Node hat auf die Abfrage geantwortet. | Später erneut ansehen. |
 | Werte wirken veraltet | Der Browser zeigt eventuell eine alte Version. | Seite neu laden; hilft das nicht, **Status & Log** prüfen. |

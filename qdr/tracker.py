@@ -41,6 +41,8 @@ What is computed (`summarize`):
 A skipped hour -- no answer, or not taking part yet -- counts as wrong, as in
 the core and the page's other panels (CFB, 2026-12-08). The first 24 hours of
 an epoch (pretraining, CFB 2026-12-16) are counted like everywhere on the page.
+Hours the network stood still in are left out (CFB, 2026-12-26;
+antask.standstill_hours).
 """
 from __future__ import annotations
 
@@ -214,12 +216,15 @@ def summarize(store, epoch: int, btc_hours: list[dict], identities: list[dict], 
     now = int(now or time.time())
     ids = store.tracker_ids(epoch)
     stored = store.tracker_hours(epoch)                  # {hour: (close_tick, answers bytes, ticks array)}
-    targets = {int(h["hour"]): int(h["up"]) for h in btc_hours
-               if int(h["epoch"]) == int(epoch) and not h.get("filled") and h.get("up") is not None}
+    mine = [h for h in btc_hours if int(h["epoch"]) == int(epoch)]
+    gone = antask.standstill_hours(mine)        # left out of every result (CFB, 2026-12-26)
+    targets = {int(h["hour"]): int(h["up"]) for h in mine
+               if not h.get("filled") and h.get("up") is not None and int(h["hour"]) not in gone}
     hours = sorted(stored)
     out = {"epoch": int(epoch), "updated_at": now, "hours_read": len(hours),
            "first_hour": hours[0] if hours else None, "last_hour": hours[-1] if hours else None,
            "missing": (hours[-1] - hours[0] + 1 - len(hours)) if hours else 0,
+           "standstill": sum(1 for h in hours if h in gone),
            "identities": len(ids), "rate_windows": list(RATE_WINDOWS)}
     judged = [h for h in hours if h in targets]
     out["judged"] = len(judged)

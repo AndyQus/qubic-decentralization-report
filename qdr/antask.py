@@ -383,6 +383,22 @@ def task_block(data_hash: str, task: Optional[dict], series: Optional[dict] = No
     return out
 
 
+# Hours the network slept through (CFB, 2026-12-26: "Exclude missing hours from
+# any result"). After a standstill the oracle stores the hours that passed one
+# right after the other: 10-15 ticks apart (2026-11-18, 2026-12-25), while the
+# closest of all other hours of epochs 240-245 were 985 apart (931 hours checked).
+STANDSTILL_TICKS = 100
+
+
+def standstill_hours(hours: list[dict]) -> set[int]:
+    """The hours that passed while the network stood still: stored less than
+    STANDSTILL_TICKS after the hour before. Rows need `hour` and `append_tick`;
+    an hour whose own or previous tick is unknown is never one."""
+    tick = {int(h["hour"]): int(h.get("append_tick") or 0) for h in hours}
+    return {h for h, t in tick.items()
+            if t and tick.get(h - 1) and 0 <= t - tick[h - 1] < STANDSTILL_TICKS}
+
+
 def hours_block(task: Optional[dict], series: Optional[dict],
                 recent: int = RECENT_FRAME_HOURS) -> list[dict]:
     """The hours a live view draws: the end of the first frame, then the epoch's own.

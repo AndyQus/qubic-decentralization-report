@@ -319,11 +319,10 @@ def net_record(trits: str, born_tick: int, hours: list[dict], window_h: int = RE
 
 
 def window_hours(hours: list[dict], window_h: int = RECORD_WINDOW_H) -> list[dict]:
-    """The live hours inside the rolling window, oldest first."""
-    if not hours:
-        return []
-    last = hours[-1]["hour"]
-    return [h for h in hours if h["hour"] > last - window_h]
+    """The last `window_h` live hours, oldest first, without those the network
+    stood still in (CFB, 2026-12-26): the window reaches further back instead."""
+    gone = antask.standstill_hours(hours)
+    return [h for h in hours if h["hour"] not in gone][-window_h:]
 
 
 def net_strip(trits: str, born_tick: int, hours: list[dict], window_h: int = RECORD_WINDOW_H) -> str:

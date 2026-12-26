@@ -642,6 +642,11 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
     and ours on the same hours, `check` how many identities' counters the
     rebuild reproduces (docs/CONCEPT_BTC_RANKING.md sections 12 and 14).
 
+    `standstill: true` marks an hour the network stood still through (its price
+    was stored in a burst after the restart); it counts in no rate or window
+    here (CFB, 2026-12-26). `official.standstill` lists the epoch's; the core's
+    own `ranking` still contains them.
+
     `tracker` is the computors' warning signs (docs/CONCEPT_BTC_TRACKER.md),
     read from the PRED_ANS logs after every hour: per computor its hit rates over
     the last 24, 48 and 100 counted hours, the error of the network answering
@@ -791,6 +796,7 @@ def btc_overview(
             "day": _t_day(start), "month": _t_day(start)[:7],
             "prev_price": h.get("prev_price"), "price": h.get("price"),
             "change_pct": h.get("change_pct"), "up": bool(h["up"]), "call": h.get("call"), "hit": h.get("hit"),
+            "standstill": bool(h.get("standstill")),
         })
     days = sorted({r["day"] for r in hourly})
     out = {"group": group, "days": days, "price_source": antask.PRICE_SOURCE, "coin_toss": 0.5}
@@ -881,11 +887,20 @@ def _btc_calls_view(store, now: int) -> dict:
     # best-score network, since v0.16.0 -- and "accuracy" -- the network that
     # predicted best, since v0.17.0 (CFB). The page's call and rates are the
     # accuracy rule's where it has a call, the score rule's before that.
-    by_score = {c["hour"]: dict(c, rule="score") for c in colony.judge(in_time(store.btc_calls()))}
-    by_acc = {c["hour"]: dict(c, rule="accuracy") for c in colony.judge(in_time(store.btc_calls_accuracy()))}
+    #
+    # An hour the network stood still in counts nowhere, called or not (CFB,
+    # 2026-12-26: "Exclude missing hours from any result").
+    hours = store.btc_hours()
+    gone = antask.standstill_hours(hours)
+
+    def judged_calls(rows, rule):
+        return {c["hour"]: dict(c, rule=rule, **({"hit": None, "abstained": False} if c["hour"] in gone else {}))
+                for c in colony.judge(in_time(rows))}
+
+    by_score = judged_calls(store.btc_calls(), "score")
+    by_acc = judged_calls(store.btc_calls_accuracy(), "accuracy")
     by_hour = {**by_score, **by_acc}
     judged = [by_hour[h] for h in sorted(by_hour)]
-    hours = store.btc_hours()
 
     def block(cs):
         out = colony.rate(cs)
@@ -919,7 +934,7 @@ def _btc_calls_view(store, now: int) -> dict:
         "coin_toss": 0.5,
         "rules": _rules_compared(by_score, by_acc),
     }
-    return {"by_hour": by_hour, "by_score": by_score, "by_acc": by_acc, "stats": stats}
+    return {"by_hour": by_hour, "by_score": by_score, "by_acc": by_acc, "stats": stats, "standstill": gone}
 
 
 def _rules_compared(by_score: dict, by_acc: dict) -> Optional[dict]:
@@ -952,17 +967,26 @@ def _headline(stats: dict) -> dict:
 
 
 def _with_calls(hours: list, view: dict) -> list:
+    """The hours with the colony's call and verdict. `standstill`: the network
+    stood still through this hour, so it counts in no result."""
+    from qdr import antask
+
+    gone = view["standstill"] | antask.standstill_hours([h for h in hours if h.get("live", True)])
     out = []
     for h in hours:
         c = view["by_hour"].get(h["hour"])
         row = dict(h)
+        if h["hour"] in gone:
+            row["standstill"] = True
         if c is not None:
             row["call"] = int(c["call"])
             row["rule"] = c.get("rule")
             # Stored record rows are live hours by definition and carry no flag.
             # "?" is an abstention: no verdict (CFB, 2026-11-24).
             if row.get("live", True):
-                if int(c["call"]) == 2:
+                if h["hour"] in gone:
+                    row["hit"] = None
+                elif int(c["call"]) == 2:
                     row["hit"], row["abstained"] = None, True
                 else:
                     row["hit"] = int(c["call"]) == int(bool(h["up"]))

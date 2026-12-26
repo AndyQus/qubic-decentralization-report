@@ -331,6 +331,8 @@ body { background: var(--bg); }
 .shard.pending .num { color: var(--muted); text-shadow: none; }
 /* Pretraining (CFB, 2026-12-16): the first 24 hours of an epoch. Marked only; still counted. */
 .shard.pre { border-color: var(--warn); box-shadow: inset 0 3px 0 var(--warn); }
+/* The network stood still through this hour (CFB, 2026-12-26): counted nowhere. */
+.shard.still .fill { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--border-strong) 4px 6px); }
 .shard-cut { width: 2px; height: 84px; background: var(--accent); border-radius: 1px; opacity: .8; align-self: flex-start; }
 .shard-sub { font-size: 10.5px; color: var(--muted); font-family: var(--mono); height: 14px; line-height: 14px; }
 @keyframes shard-rise { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -349,6 +351,8 @@ body { background: var(--bg); }
 .tape-legend i.f { background: var(--move); opacity: .38; }
 .tape-legend i.cg { display: inline-grid; width: 16px; height: 16px; border-radius: 4px; font-style: normal; font-size: 9px;
   vertical-align: -3px; margin-right: 3px; }
+.tape-legend i.st { border: 1px solid var(--border-strong);
+  background: repeating-linear-gradient(45deg, transparent 0 3px, var(--border-strong) 3px 5px); }
 .tape-legend i.cg:last-of-type { margin-right: 6px; }
 .tape-legend i.p { border: 2px dashed var(--border-strong); }
 .tape-legend i.pr { background: var(--move); box-shadow: inset 0 3px 0 var(--warn); border: 1px solid var(--warn); }
@@ -799,6 +803,7 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       <span><i class="f"></i><span data-i18n="lgFrame">frame (known at epoch start)</span></span>
       <span><i class="p"></i><span data-i18n="lgPending">next hour</span></span>
       <span id="lg-pre" hidden><i class="pr"></i><span data-i18n="lgPre">pretraining (first 24 hours of the epoch)</span></span>
+      <span id="lg-still" hidden><i class="st"></i><span data-i18n="lgStill">network stood still: not counted</span></span>
       <span><i class="cg hit">▲</i><i class="cg miss">▼</i><i class="cg">▲</i><span data-i18n="lgCall">colony's call: hit / missed / not judged yet</span></span>
     </div>
   </section>
@@ -996,20 +1001,20 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       trLinkNote: "Come-from-Beyond (2026-12-24): in a cheating model almost all links may go to the neighbour with the lower or the higher index. Counted on every network this page rebuilds anyway (the best computors' lineages), the best one per identity shown. Each of the 128 neurons reads 2 others; since epoch 245 a link to a lower number reads this step's value, one to a higher number the step before. Random wiring gives about 50 % and about 2 links each to k−1 and k+1. A note from {s} % in one direction. Not every identity is rebuilt, and a note is a warning sign, not proof.",
       trLinkEmpty: "No rebuilt network of this epoch counted yet.",
       trMore: "Show all {n}",
-      trNote: "From the core's own logs (PRED_ANS): for every hour, the answer each identity had at the deadline and the solution behind it. Hit rates over the last 24, 48 and 100 counted hours, not the whole epoch: over a week a single model is near 50 % (Come-from-Beyond). An hour without an answer counts as wrong. \"Error now\": the errors of the network that answered last; above {k} a candidate's network would not be allowed to answer (v1.318.0). New networks are seen at our reads every half hour; \"as before\" means its answers for every open hour were the same as the previous network's. The first 24 hours of an epoch are pretraining and counted like everywhere on this page. A note is a warning sign, not proof: where a network's answers come from cannot be seen. This panel changes nothing in the calls or the other panels.",
+      trNote: "From the core's own logs (PRED_ANS): for every hour, the answer each identity had at the deadline and the solution behind it. Hit rates over the last 24, 48 and 100 counted hours, not the whole epoch: over a week a single model is near 50 % (Come-from-Beyond). An hour without an answer counts as wrong. Hours the network stood still in are left out (Come-from-Beyond, 26 Dec 2026). \"Error now\": the errors of the network that answered last; above {k} a candidate's network would not be allowed to answer (v1.318.0). New networks are seen at our reads every half hour; \"as before\" means its answers for every open hour were the same as the previous network's. The first 24 hours of an epoch are pretraining and counted like everywhere on this page. A note is a warning sign, not proof: where a network's answers come from cannot be seen. This panel changes nothing in the calls or the other panels.",
       lhTitle: "The last 100 hours",
       lhDesc: "The networks are retrained during an epoch, so a hit rate over the whole epoch mixes old and new networks. Here only the last 100 counted hours count. Computors and candidates, best first.",
       lhRange: "{n} of {w} hours so far · {a} – {b}",
       lhRangeFull: "Last {w} hours · {a} – {b}",
       lhHId: "Identity", lhHType: "Type", lhComp: "Computor", lhCand: "Candidate",
       lhEmpty: "No counted hours yet this epoch.",
-      lhNote: "Advice from Come-from-Beyond (9 Dec 2026): \"ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100 candles should be taken.\" One candle is one hour. Counted from the core's own answers: an hour without an answer, or before an identity took part, counts as wrong; on a tie, the earlier solution comes first. This panel only shows; it changes nothing in the calls or the other panels.",
+      lhNote: "Advice from Come-from-Beyond (9 Dec 2026): \"ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100 candles should be taken.\" One candle is one hour. Counted from the core's own answers: an hour without an answer, or before an identity took part, counts as wrong; on a tie, the earlier solution comes first. Hours the network stood still in are left out (Come-from-Beyond, 26 Dec 2026). This panel only shows; it changes nothing in the calls or the other panels.",
       coRankTitle: "The core's computor ranking now", coHCorrect: "Correct / counted", coHAcc: "Accuracy",
       coRanked: "ranked", coRankedTip: "Ranked by accuracy: {m} correct hours reached. The rest are listed by accuracy here; the core orders them by training score.",
       coAhFinal: "{h} · answered {c} — final (deadline passed)", coAhOpen: "{h} · answers {c} for now — open until the deadline",
       coEmpty: "No official count read yet: the worker reads every computor from the nodes after each hour's deadline.",
       coTraining: "The network is still in training this epoch; the core counts nothing yet.",
-      coNote: "Counted by the core's rules: an answer is final {m} minutes before its hour ends; no answer counts as wrong; ranked by accuracy from {mc} correct hours; the computor seats are given from this ranking. Read from the nodes after every deadline (message 84) — last read {t}: {a} of {q} identities answered, {n} qualified. Rebuilt from those answers and the stored hours, the core's counters match the node's for {ok} of {c} identities.",
+      coNote: "Counted by the core's rules: an answer is final {m} minutes before its hour ends; no answer counts as wrong; ranked by accuracy from {mc} correct hours; the computor seats are given from this ranking. Read from the nodes after every deadline (message 84) — last read {t}: {a} of {q} identities answered, {n} qualified. Rebuilt from those answers and the stored hours, the core's counters match the node's for {ok} of {c} identities. The core also counts the hours the network stood still in, so the ranking contains them; the hit rates above leave them out (Come-from-Beyond, 26 Dec 2026).",
       netPicked: "Right now the network from tick {tick} calls: {hits} of {dec} right on the last {w} hours it could not have known ({ab} abstained) — at least {lo} % allowing for luck. Over the year frame it has {err} errors, shift {shift}.",
       netFallback: "No network has {m} judged hours yet, so the best-score network calls: {err} errors over the year frame ({pct} % right on the hours it was mined against — a fit, not a forecast), shift {shift}.",
       rankTitle: "Rebuilt networks by record · last {w} hours", rankNet: "Network (tick)", rankRight: "Right",
@@ -1062,6 +1067,7 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       preLine: "pretraining until {t} ⓘ", preShort: "pretraining (first 24 hours of the epoch)",
       preTip: "Come-from-Beyond, 16 Dec 2026: \"First 24 hours are just pretraining.\" The networks start anew every epoch (Wednesday 12:00 UTC); their answers in the first 24 hours are not yet meant as predictions. This page still shows and counts these hours as before; they are only marked.",
       cellTip: "{from} – {to} · {dir}", cellLive: "stored live in tick {tick}", cellFrame: "part of the frame", cellFilled: "oracle failed for 24 h, previous price reused (counts as ▲)",
+      cellStill: "the network stood still through this hour; its price was stored only after the restart. It counts in no hit rate (Come-from-Beyond, 26 Dec 2026)", lgStill: "network stood still: not counted ⓘ", ovStill: "not counted",
       dirUp: "▲ Up or level", dirDown: "▼ Down", pendTip: "{from} – {to} · not on the network yet",
       dayTitle: "Bitcoin, last 24 hours",
       dayDesc: "BTC/USDT at each full hour, as Qubic's Price oracle stored it on-chain. Each stretch of the line is one hour: green where the colony's call for it hit, red where it missed, grey without a call. Under each hour the call itself, fixed before the hour began: the white arrow is the direction called, the colour the verdict — green hit, red (with a white inner ring) missed, grey not judged yet. Hatched on the right: the hour under way and the one after, with the call that already stands for each. The arrows show a direction, never a price target.",
@@ -1189,20 +1195,20 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       trLinkNote: "Come-from-Beyond (24.12.2026): Bei einem schummelnden Modell können fast alle Verbindungen zum Nachbarn mit der kleineren oder der größeren Nummer gehen. Gezählt an jedem Netz, das diese Seite ohnehin nachbaut (die Abstammungsketten der besten Computors), gezeigt das beste je Identität. Jedes der 128 Neuronen liest 2 andere; seit Epoche 245 liest eine Verbindung zu einer kleineren Nummer den Wert dieses Schritts, eine zu einer größeren den des Schritts davor. Zufällige Verdrahtung ergibt etwa 50 % und je etwa 2 Verbindungen zu k−1 und k+1. Ein Hinweis ab {s} % in eine Richtung. Nicht jede Identität wird nachgebaut, und ein Hinweis ist ein Warnzeichen, kein Beweis.",
       trLinkEmpty: "Noch kein nachgebautes Netz dieser Epoche gezählt.",
       trMore: "Alle {n} zeigen",
-      trNote: "Aus den eigenen Logs des Cores (PRED_ANS): für jede Stunde die Antwort, die jede Identität beim Annahmeschluss hatte, und die Lösung dahinter. Trefferquoten über die letzten 24, 48 und 100 gezählten Stunden, nicht über die ganze Epoche: Über eine Woche liegt ein einzelnes Modell bei etwa 50 % (Come-from-Beyond). Eine Stunde ohne Antwort zählt als falsch. „Fehler jetzt“: die Fehler des Netzes, das zuletzt geantwortet hat; über {k} dürfte das Netz eines Kandidaten nicht antworten (v1.318.0). Neue Netze sehen wir bei unseren Abfragen jede halbe Stunde; „wie vorher“ heißt, seine Antworten für alle offenen Stunden waren dieselben wie beim vorigen Netz. Die ersten 24 Stunden einer Epoche sind Vortraining und zählen wie überall auf dieser Seite. Ein Hinweis ist ein Warnzeichen, kein Beweis: Woher die Antworten eines Netzes kommen, sieht man nicht. Dieses Panel ändert nichts an den Tipps und den anderen Panels.",
+      trNote: "Aus den eigenen Logs des Cores (PRED_ANS): für jede Stunde die Antwort, die jede Identität beim Annahmeschluss hatte, und die Lösung dahinter. Trefferquoten über die letzten 24, 48 und 100 gezählten Stunden, nicht über die ganze Epoche: Über eine Woche liegt ein einzelnes Modell bei etwa 50 % (Come-from-Beyond). Eine Stunde ohne Antwort zählt als falsch. Stunden, in denen das Netzwerk stillstand, bleiben außen vor (Come-from-Beyond, 26.12.2026). „Fehler jetzt“: die Fehler des Netzes, das zuletzt geantwortet hat; über {k} dürfte das Netz eines Kandidaten nicht antworten (v1.318.0). Neue Netze sehen wir bei unseren Abfragen jede halbe Stunde; „wie vorher“ heißt, seine Antworten für alle offenen Stunden waren dieselben wie beim vorigen Netz. Die ersten 24 Stunden einer Epoche sind Vortraining und zählen wie überall auf dieser Seite. Ein Hinweis ist ein Warnzeichen, kein Beweis: Woher die Antworten eines Netzes kommen, sieht man nicht. Dieses Panel ändert nichts an den Tipps und den anderen Panels.",
       lhTitle: "Die letzten 100 Stunden",
       lhDesc: "Die Netze werden während einer Epoche neu trainiert, deshalb mischt eine Trefferquote über die ganze Epoche alte und neue Netze. Hier zählen nur die letzten 100 gezählten Stunden. Computors und Kandidaten, die besten zuerst.",
       lhRange: "{n} von {w} Stunden bisher · {a} – {b}",
       lhRangeFull: "Letzte {w} Stunden · {a} – {b}",
       lhHId: "Identität", lhHType: "Art", lhComp: "Computor", lhCand: "Kandidat",
       lhEmpty: "In dieser Epoche gibt es noch keine gezählten Stunden.",
-      lhNote: "Hinweis von Come-from-Beyond (9.12.2026): „ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100 candles should be taken.“ Eine Kerze ist eine Stunde. Gezählt aus den eigenen Antworten des Cores: Eine Stunde ohne Antwort oder vor der Teilnahme zählt als falsch; bei Gleichstand steht die frühere Lösung vorn. Dieses Panel zeigt nur an; an den Tipps und den anderen Panels ändert es nichts.",
+      lhNote: "Hinweis von Come-from-Beyond (9.12.2026): „ANNs are retrained, so take this into account don't output accuracy for whole epoch, only last 100 candles should be taken.“ Eine Kerze ist eine Stunde. Gezählt aus den eigenen Antworten des Cores: Eine Stunde ohne Antwort oder vor der Teilnahme zählt als falsch; bei Gleichstand steht die frühere Lösung vorn. Stunden, in denen das Netzwerk stillstand, bleiben außen vor (Come-from-Beyond, 26.12.2026). Dieses Panel zeigt nur an; an den Tipps und den anderen Panels ändert es nichts.",
       coRankTitle: "Die Computor-Rangliste des Cores jetzt", coHCorrect: "Getroffen / gezählt", coHAcc: "Trefferquote",
       coRanked: "gerankt", coRankedTip: "Nach Trefferquote gerankt: {m} getroffene Stunden erreicht. Die übrigen stehen hier nach Trefferquote; der Core ordnet sie nach dem Trainings-Score.",
       coAhFinal: "{h} · geantwortet {c} — endgültig (Frist vorbei)", coAhOpen: "{h} · antwortet vorerst {c} — offen bis zur Frist",
       coEmpty: "Noch keine offizielle Zählung gelesen: Der Worker liest nach jeder Frist alle Computoren von den Nodes.",
       coTraining: "Das Netzwerk ist in dieser Epoche noch im Training; der Core zählt noch nichts.",
-      coNote: "Gezählt nach den Regeln des Cores: Eine Antwort steht {m} Minuten vor dem Ende ihrer Stunde fest; keine Antwort zählt als falsch; ab {mc} Treffern wird nach Trefferquote gerankt; die Computor-Plätze werden nach dieser Rangliste vergeben. Nach jeder Frist von den Nodes gelesen (Nachricht 84) — zuletzt {t}: {a} von {q} Identitäten haben geantwortet, {n} sind qualifiziert. Aus diesen Antworten und den gespeicherten Stunden nachgerechnet, stimmen die Zähler des Cores bei {ok} von {c} Identitäten mit denen der Node überein.",
+      coNote: "Gezählt nach den Regeln des Cores: Eine Antwort steht {m} Minuten vor dem Ende ihrer Stunde fest; keine Antwort zählt als falsch; ab {mc} Treffern wird nach Trefferquote gerankt; die Computor-Plätze werden nach dieser Rangliste vergeben. Nach jeder Frist von den Nodes gelesen (Nachricht 84) — zuletzt {t}: {a} von {q} Identitäten haben geantwortet, {n} sind qualifiziert. Aus diesen Antworten und den gespeicherten Stunden nachgerechnet, stimmen die Zähler des Cores bei {ok} von {c} Identitäten mit denen der Node überein. Der Core zählt auch Stunden mit, in denen das Netzwerk stillstand, die Rangliste enthält sie also; die Trefferquoten darüber lassen sie weg (Come-from-Beyond, 26.12.2026).",
       netPicked: "Gerade tippt das Netz aus Tick {tick}: {hits} von {dec} richtig auf den letzten {w} Stunden, die es nicht kennen konnte ({ab} Enthaltungen) — nach Abzug von Glück mindestens {lo} %. Über den Jahresrahmen hat es {err} Fehler, Shift {shift}.",
       netFallback: "Noch hat kein Netz {m} ausgewertete Stunden, deshalb tippt das Netz mit dem besten Score: {err} Fehler über den Jahresrahmen ({pct} % richtig auf den Stunden, gegen die es gemined wurde — eine Anpassung, keine Prognose), Shift {shift}.",
       rankTitle: "Nachgebaute Netze nach Bilanz · letzte {w} Stunden", rankNet: "Netz (Tick)", rankRight: "Richtig",
@@ -1255,6 +1261,7 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       preLine: "Vortraining bis {t} ⓘ", preShort: "Vortraining (erste 24 Stunden der Epoche)",
       preTip: "Come-from-Beyond, 16. Dez. 2026: „First 24 hours are just pretraining.“ Die Netze beginnen jede Epoche neu (Mittwoch 12:00 UTC); ihre Antworten in den ersten 24 Stunden sind noch nicht als Vorhersage gemeint. Diese Seite zeigt und zählt diese Stunden weiterhin wie bisher; sie sind nur markiert.",
       cellTip: "{from} – {to} · {dir}", cellLive: "live gespeichert in Tick {tick}", cellFrame: "Teil des Rahmens", cellFilled: "Oracle 24 h ausgefallen, Vorstundenkurs übernommen (zählt als ▲)",
+      cellStill: "das Netzwerk stand diese Stunde still; ihr Kurs wurde erst nach dem Neustart gespeichert. Sie zählt in keiner Trefferquote (Come-from-Beyond, 26.12.2026)", lgStill: "Netzwerk stand still: nicht gezählt ⓘ", ovStill: "nicht gezählt",
       dirUp: "▲ Up oder gleich", dirDown: "▼ Down", pendTip: "{from} – {to} · noch nicht im Netz",
       dayTitle: "Bitcoin, letzte 24 Stunden",
       dayDesc: "BTC/USDT zu jeder vollen Stunde, wie Qubics Preis-Oracle ihn on-chain gespeichert hat. Jeder Abschnitt der Linie ist eine Stunde: grün, wo der Tipp der Kolonie für sie traf, rot, wo er danebenlag, grau ohne Tipp. Unter jeder Stunde der Tipp selbst, festgelegt bevor die Stunde begann: der weiße Pfeil ist die getippte Richtung, die Farbe das Urteil — grün getroffen, rot (mit weißem Innenrand) verfehlt, grau noch offen. Rechts schraffiert: die laufende und die nächste Stunde mit dem Tipp, der für sie schon feststeht. Die Pfeile zeigen eine Richtung, nie ein Kursziel.",
@@ -1396,6 +1403,7 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
     if (h.live) s += " · " + (h.append_tick ? t("cellLive", { tick: fmtInt(h.append_tick) }) : "");
     else s += " · " + t("cellFrame");
     if (h.filled) s += " · " + t("cellFilled");
+    if (h.standstill) s += " · " + t("cellStill");
     return s;
   }
 
@@ -1446,13 +1454,14 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
     // to see what the live hours continue. Shards wrap into rows, never scroll.
     var frame = (D.hours || []).filter(function (h) { return !h.live; }).slice(-24);
     var live = (D.hours || []).filter(function (h) { return h.live; });
-    var newest = live.length ? live[live.length - 1].hour : null, anyPre = false;
+    var newest = live.length ? live[live.length - 1].hour : null, anyPre = false, anyStill = false;
     frame.concat(live).forEach(function (h, i) {
       if (h.live && !cutDone) { html += '<div class="shard-cut" aria-hidden="true"></div>'; cutDone = true; }
       var cls = "shard " + (h.up ? "up" : "down") + (h.live ? " live" : " frame") + (h.filled ? " filled" : "") +
         (h.hour === newest ? " newest" : "");
       var pre = h.live && isPre(h.at);
       if (pre) { cls += " pre"; anyPre = true; }
+      if (h.standstill) { cls += " still"; anyStill = true; }
       var tip = cellTitle(h) + (h.call != null ? " · " + callTip(h.call, h.hit) : "") + (pre ? " · " + t("preShort") : "");
       // Rise in once; later redraws keep still unless the hour is new.
       var delay = firstDraw ? (Math.min(i, 60) * 18) : (shownLive[h.hour] || !h.live ? -1 : 0);
@@ -1477,6 +1486,8 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
     tape.innerHTML = html;
     var lg = $("lg-pre");
     if (lg) { lg.hidden = !anyPre; lg.title = t("preTip"); }
+    var ls = $("lg-still");
+    if (ls) { ls.hidden = !anyStill; ls.title = t("cellStill"); }
     firstDraw = false;
   }
 
@@ -2470,6 +2481,7 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
         "</th><th>" + esc(t("ovColChange")) + "</th><th>" + esc(t("ovColDir")) + "</th><th>" + esc(t("ovColCall")) + "</th></tr></thead><tbody>";
       rows.forEach(function (r) {
         var v = r.call == null ? "–" : callBadge(r.call, r.hit);
+        if (r.standstill) v = '<span title="' + esc(t("cellStill")) + '">' + v + " " + esc(t("ovStill")) + "</span>";
         h += "<tr><td>" + esc(hm(r.from)) + '<span class="hto">–' + esc(hm(r.to)) + "</span></td>" +
           priceCell(r.prev_price, "prev") + priceCell(r.price) + chgCell(r.change_pct, maxAbs) +
           dirCell(r.up) + '<td class="callc">' + v + "</td></tr>";
@@ -2710,7 +2722,17 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       en: ["CFB: \"One of the ways to detect cheating models: almost all links from one neuron to another will be going to the neighbor with LOWER/HIGHER (depends on cheating method) index.\" QubicChurch checked 1172 models of epochs 239–245 and found links going both ways, roughly half and half, and asked for an example; CFB: \"I don't see it, just saying it may be used to detect some cheating tricks\".",
            "Checked: the direction only matters since epoch 245 (neurons updated one after another). We rebuilt the best network of the 25 best identities of epoch 245 (all matching their logged errors): 44.0–53.6 % of the links go to a lower index (mean 50.1 %), 0–5 of 256 to exactly k−1 or k+1 — as random wiring would give, nothing suspicious. Built: the \"Warning signs\" panel counts the links of every network the page rebuilds and notes a network with 90 % or more in one direction."],
       de: ["CFB: „One of the ways to detect cheating models: almost all links from one neuron to another will be going to the neighbor with LOWER/HIGHER (depends on cheating method) index.“ QubicChurch prüfte 1172 Modelle der Epochen 239–245, fand Verbindungen in beide Richtungen, etwa halb und halb, und fragte nach einem Beispiel; CFB: „I don't see it, just saying it may be used to detect some cheating tricks“.",
-           "Geprüft: Die Richtung zählt erst seit Epoche 245 (Neuronen werden nacheinander aktualisiert). Wir haben das beste Netz der 25 besten Identitäten von Epoche 245 nachgebaut (alle passend zu ihren geloggten Fehlern): 44,0–53,6 % der Verbindungen gehen zu einer kleineren Nummer (Schnitt 50,1 %), 0–5 von 256 genau zu k−1 oder k+1 — wie bei zufälliger Verdrahtung, nichts Auffälliges. Umgesetzt: Das Panel „Warnzeichen“ zählt die Verbindungen jedes Netzes, das die Seite nachbaut, und vermerkt ein Netz mit 90 % oder mehr in eine Richtung."] }
+           "Geprüft: Die Richtung zählt erst seit Epoche 245 (Neuronen werden nacheinander aktualisiert). Wir haben das beste Netz der 25 besten Identitäten von Epoche 245 nachgebaut (alle passend zu ihren geloggten Fehlern): 44,0–53,6 % der Verbindungen gehen zu einer kleineren Nummer (Schnitt 50,1 %), 0–5 von 256 genau zu k−1 oder k+1 — wie bei zufälliger Verdrahtung, nichts Auffälliges. Umgesetzt: Das Panel „Warnzeichen“ zählt die Verbindungen jedes Netzes, das die Seite nachbaut, und vermerkt ein Netz mit 90 % oder mehr in eine Richtung."] },
+    { d: "2026-12-26", who: "Come-from-Beyond · QubicChurch", v: "",
+      en: ["CFB: \"Let's use Intelligent Tissue for post-processing of computors' models answers and let that IT derive the calls\"; later: \"Computors produce raw data which need to be interpreted to generate colony's call. So far we have been using different formulas. I'm coding ANN now which will be doing that instead.\" For test training he asked for the answers of all 676 computors in hours 24–123 of epoch 244 and the real price moves of at least 0.5 %. QubicChurch delivered both tables the same morning.",
+           "Checked against our own copy of the core's logs (saved 23 Dec) and the prices stored on-chain: the price table matches in all 100 hours, and 14 computors without a network in both. 28 of the 100 hours moved by 0.5 % or more. Nothing to change on this page: the network that is to make the calls does not exist yet."],
+      de: ["CFB: „Let's use Intelligent Tissue for post-processing of computors' models answers and let that IT derive the calls“; später: „Computors produce raw data which need to be interpreted to generate colony's call. So far we have been using different formulas. I'm coding ANN now which will be doing that instead.“ Zum Testtraining bat er um die Antworten aller 676 Computoren in den Stunden 24–123 der Epoche 244 und um die echten Kursbewegungen ab 0,5 %. QubicChurch lieferte beide Tabellen am selben Morgen.",
+           "Mit unserer eigenen Kopie der Core-Logs (gesichert am 23.12.) und den on-chain gespeicherten Kursen verglichen: Die Kurstabelle stimmt in allen 100 Stunden überein, und in beiden sind es 14 Computoren ohne Netz. 28 der 100 Stunden bewegten sich um mindestens 0,5 %. Auf dieser Seite ist nichts zu ändern: Das Netz, das die Tipps machen soll, gibt es noch nicht."] },
+    { d: "2026-12-26", who: "Come-from-Beyond", v: "v0.25.0",
+      en: ["\"Exclude missing hours from any result, otherwise it will taint it making the result useless from scientific point of view\"",
+           "Hours in which the network stood still no longer count in any hit rate, window or ranking computed here: our calls, the 48-hour choice of the network, the vote, the 24-hour leader, the last 100 hours and the warning signs. They are recognised by their price being stored less than 100 ticks after the hour before; on 25 Dec these are the 7 hours from 13:00 to 20:00 UTC. The hour-by-hour tape shows them hatched. The core's own ranking still contains them, because the core counted them."],
+      de: ["„Exclude missing hours from any result, otherwise it will taint it making the result useless from scientific point of view“",
+           "Stunden, in denen das Netzwerk stillstand, zählen in keiner hier berechneten Trefferquote, keinem Fenster und keiner Rangliste mehr: unsere Tipps, die 48-Stunden-Auswahl des Netzes, die Abstimmung, der 24-Stunden-Beste, die letzten 100 Stunden und die Warnzeichen. Erkannt werden sie daran, dass ihr Kurs weniger als 100 Ticks nach der Stunde davor gespeichert wurde; am 25.12. sind das die 7 Stunden von 13:00 bis 20:00 UTC. Der Stundenstreifen zeigt sie schraffiert. Die eigene Rangliste des Cores enthält sie weiter, weil der Core sie gezählt hat."] }
   ];
   function renderChanges() {
     var box = $("ch-list");

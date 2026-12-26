@@ -446,3 +446,24 @@ def test_an_evicted_candidate_takes_no_part_after_its_last_hour():
     late = antask.hour_at(FIRST + 9)
     t = prediction.tally([dict(r, read_at=late)], FIRST + 4, {"c": c}, DL316, final_only=True, counted=counted)
     assert t["candidates"] == 0 and t["leader24"] is None
+
+
+# -- hours the network stood still in (CFB, 2026-12-26) ----------------------------------
+
+def test_standstill_hours_leave_our_rates_but_not_the_cores_counters(tmp_path):
+    store = Store(str(tmp_path / "q.db"))
+    hours = list(range(FIRST, FIRST + 4))
+    tick = {FIRST: 3000, FIRST + 1: 6000, FIRST + 2: 6010, FIRST + 3: 9000}     # FIRST+2 passed in a standstill
+    store.put_btc_hours(242, [{"hour": h, "up": 1, "live": True, "append_tick": tick[h]} for h in hours], 0)
+    read_at = antask.hour_at(FIRST + 4)
+    phase = {"phase": "prediction", "first_hour": FIRST, "deadline_s": DL}
+    rows = [row("a" * 64, answers({FIRST: 1, FIRST + 1: 1, FIRST + 2: 0, FIRST + 3: 1}), hours=4, correct=3)]
+    store.put_prediction_read(242, phase, rows, 676, 676, read_at)
+    v = prediction.view(store, store.btc_hours(epoch=242), {FIRST + 2: {"call": 0}}, running_hour=FIRST + 5,
+                        now=read_at + 60)
+    assert v["standstill"] == [FIRST + 2]
+    assert v["check"] == {"checked": 1, "matched": 1}            # the core counted the hour: the check must too
+    assert v["ranking"][0]["hours"] == 4 and v["ranking"][0]["correct"] == 3
+    assert v["stats"]["majority"] == {"calls": 3, "hits": 3, "unsure": 0, "rate": 1.0}
+    assert v["stats"]["vs_majority"]["hours"] == 0
+    assert (v["last100"]["hours"], v["last100"]["ranking"][0]["correct"]) == (3, 3)

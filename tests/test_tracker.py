@@ -151,3 +151,17 @@ def test_store_keeps_two_epochs(tmp_path):
     for e in (241, 242, 243):
         st.put_tracker_hour(e, 1, 1, {pk(1): (1, 1)}, 0)
     assert st.tracker_close_ticks(241) == {} and st.tracker_close_ticks(242) and st.tracker_close_ticks(243)
+
+
+def test_summarize_leaves_standstill_hours_out(tmp_path):
+    st = Store(str(tmp_path / "t.db"))
+    first, btc = 41000, []
+    for k in range(6):
+        t = 1_000_000 + k * 3200
+        btc.append({"hour": first + k, "epoch": EPOCH, "up": 1, "filled": 0, "append_tick": t + 200})
+        st.put_tracker_hour(EPOCH, first + k, t, {pk(1): (0 if k == 4 else 1, t - 100)}, 0)
+    btc[4]["append_tick"] = btc[3]["append_tick"] + 10           # the hour pk(1) had wrong
+    ids = [{"pubkey": pk(1), "identity": antask.identity_from_pubkey(pk(1)), "computor": 1}]
+    s = tracker.summarize(st, EPOCH, btc, ids, DL, now=antask.hour_at(first + 6))
+    assert s["standstill"] == 1 and s["judged"] == 5 and s["missing"] == 0
+    assert s["computors"][0]["rates"]["24"] == [5, 5]
