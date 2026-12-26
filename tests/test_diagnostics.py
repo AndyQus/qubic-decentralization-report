@@ -221,3 +221,13 @@ def test_rpc_cache_survives_an_unwritable_data_dir(monkeypatch, tmp_path):
 
     c = CachedClient(cache_dir=blocked / "raw")
     assert c.cache_dir.exists() and c.cache_dir.is_dir()
+
+
+def test_health_never_counts_the_big_tables(client, monkeypatch):
+    """/health is asked every 30 s; counting millions of rows there held the
+    store's lock and stalled every other request (2026-12-26)."""
+    import api.server as server
+
+    monkeypatch.setattr(server._store, "stats", lambda: (_ for _ in ()).throw(AssertionError("stats() called")))
+    assert TestClient(server.app).get("/health").json() == {
+        "status": "ok", "version": server.app.version, "stored_reports": 0}

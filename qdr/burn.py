@@ -156,6 +156,22 @@ def event_day(entry: dict) -> Optional[str]:
     return f"{y}-{int(m):02d}-{int(d):02d}"
 
 
+def is_burn_entry(entry: dict) -> bool:
+    """Whether `burn_events` looks at this entry at all: a BURNING event, or a
+    transfer into or out of the burn sink. Everything else can be dropped while
+    reading, without changing any figure."""
+    if not isinstance(entry, dict):
+        return False
+    kind = _log_type(entry)
+    if kind == BURNING:
+        return True
+    if kind != QU_TRANSFER:
+        return False
+    body = _body(entry)
+    return (is_burn_sink(body.get("to") or body.get("destination"))
+            or is_burn_sink(body.get("from") or body.get("source")))
+
+
 def burn_events(logs: Iterable[dict]) -> list[dict]:
     """Extract burn events from a log range.
 
@@ -328,7 +344,7 @@ def scan_range(
     while tick <= end and calls < max_calls:
         chunk_end = min(tick + chunk - 1, end)
         try:
-            logs = bob.tick_logs(tick, chunk_end)
+            logs = bob.tick_logs(tick, chunk_end, keep=is_burn_entry)
         except BobError:
             gaps.append([tick, chunk_end])
             break        # stop at the gap; the next pass retries from here

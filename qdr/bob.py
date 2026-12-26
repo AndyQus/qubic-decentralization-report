@@ -21,7 +21,7 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import requests
 
@@ -38,6 +38,7 @@ DEFAULT_CACHE = (
 )
 
 QU_TRANSFER = "QU_TRANSFER"
+PART_TICKS = 50      # ticks per request when a range is filtered while reading
 
 
 class BobError(RuntimeError):
@@ -141,13 +142,24 @@ class BobClient:
                 pass
         return logs
 
-    def tick_logs(self, from_tick: int, to_tick: int) -> list[dict]:
+    def tick_logs(self, from_tick: int, to_tick: int,
+                  keep: Optional[Callable[[dict], bool]] = None) -> list[dict]:
         """Log events for a tick range.
 
         The node caps a request at ~1000 ticks regardless of the range asked for,
         so callers must page. Kept for the linkage layer (following payouts on to
         where they end up); revenue only needs end_epoch_logs.
+
+        With `keep`, the range is read in parts of PART_TICKS and only the
+        entries it accepts are held. A busy 500-tick range is up to 96,000
+        entries and 250 MB in Python (2026-12-26); on report.qubic.tools that got
+        the worker killed for memory. A failed part fails the whole range.
         """
+        if keep is not None:
+            out: list[dict] = []
+            for t in range(int(from_tick), int(to_tick) + 1, PART_TICKS):
+                out.extend(e for e in self.tick_logs(t, min(t + PART_TICKS - 1, int(to_tick))) if keep(e))
+            return out
         res = self._call("qubic_getLogs",
                          [{"fromTick": int(from_tick), "toTick": int(to_tick)}])
         return res if isinstance(res, list) else []

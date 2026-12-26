@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 from pathlib import Path
 
 try:
@@ -269,7 +270,7 @@ def health():
     degraded_store = False
     try:
         store = get_store()
-        stored = store.stats()["reports"]
+        stored = store.report_count()
         degraded_store = getattr(store, "is_degraded", False)
     except Exception as e:                      # noqa: BLE001 - reported, not raised
         store_error = f"{type(e).__name__}: {e}"
@@ -709,6 +710,7 @@ def btc(compact: bool = Query(False, description="Only the epoch's live hours, t
 
 
 _official_cache: dict = {}
+_official_lock = threading.Lock()      # one rebuild at a time; the others wait for it
 
 
 def _official(store, view: dict, next_hour, now: int) -> Optional[dict]:
@@ -721,15 +723,16 @@ def _official(store, view: dict, next_hour, now: int) -> Optional[dict]:
         return None
     hours = store.btc_hours(epoch=int(rd["epoch"]))
     key = (rd["read_at"], len(hours), next_hour, len(view["by_hour"]))
-    hit = _official_cache.get("v")
-    if hit and hit[0] == key and now - hit[1] < 60:
-        return hit[2]
-    try:
-        out = prediction.view(store, hours, view["by_hour"], int(next_hour) if next_hour else None, now)
-    except Exception as e:          # never let the official count take the page down
-        out = {"error": str(e)[:200]}
-    _official_cache["v"] = (key, now, out)
-    return out
+    with _official_lock:
+        hit = _official_cache.get("v")
+        if hit and hit[0] == key and now - hit[1] < 60:
+            return hit[2]
+        try:
+            out = prediction.view(store, hours, view["by_hour"], int(next_hour) if next_hour else None, now)
+        except Exception as e:      # never let the official count take the page down
+            out = {"error": str(e)[:200]}
+        _official_cache["v"] = (key, now, out)
+        return out
 
 
 @app.get("/v1/btc/summary", tags=["service"], summary="The colony's BTC calls in a few lines")

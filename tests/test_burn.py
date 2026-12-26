@@ -195,7 +195,7 @@ class StubBob:
     def status(self):
         return {"currentIndexingTick": self.indexed_tick} if self.indexed_tick else {}
 
-    def tick_logs(self, from_tick, to_tick):
+    def tick_logs(self, from_tick, to_tick, keep=None):
         self.calls.append((from_tick, to_tick))
         if self.fail_from is not None and from_tick >= self.fail_from:
             from qdr.bob import BobError
@@ -738,3 +738,13 @@ def test_no_whole_day_means_no_rate(tmp_path):
     store.put_burn_bucket(from_tick=81_201_956, to_tick=81_401_240, epoch=232,
                           day="2026-09-23", burned=9_002_150, burn_events=25)
     assert pipeline._measured_rate(store, now=_NOON_0923) == {}
+
+
+def test_dropping_other_entries_while_reading_changes_no_burn_figure():
+    from qdr.burn import is_burn_entry
+    logs = [transfer(COMPUTOR, NULL, 1_000_000, tick=100, ts=None), transfer(NULL, COMPUTOR, 5, tick=101, ts=None),
+            transfer(COMPUTOR, COMPUTOR, 7, tick=102, ts=None), burning(450_000),
+            {"logTypeName": "CUSTOM_MESSAGE", "tick": 103}, "junk"]
+    kept = [e for e in logs if is_burn_entry(e)]
+    assert len(kept) == 3
+    assert burn_events(kept) == burn_events(logs)

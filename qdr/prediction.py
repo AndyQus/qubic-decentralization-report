@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import os
 import time
+from array import array
 from bisect import bisect_left
 from fractions import Fraction
 from typing import Callable, Optional
@@ -229,24 +230,24 @@ class Counters:
     counted hours from its first hour on, and how many were correct."""
 
     def __init__(self, row: dict, targets: dict, counted: list[int]):
-        self.hours: list[int] = []
-        self.cum: list[tuple[int, int]] = [(0, 0)]
-        n = ok = 0
-        for h in counted:
-            if h < int(row["first_hour"]):
-                continue
+        # Thousands of identities have one: the hours are shared, the sums two bytes each.
+        self.counted = counted
+        self.start = bisect_left(counted, int(row["first_hour"]))
+        self.cum = array("H", [0])
+        ok = 0
+        for i in range(self.start, len(counted)):
+            h = counted[i]
             if not taking_part(row, h):
                 break
             a = answer(row, h)
-            n += 1
             ok += 1 if a is not None and a == int(targets[h]["up"]) else 0
-            self.hours.append(h)
-            self.cum.append((n, ok))
+            self.cum.append(ok)
 
     def before(self, hour: int) -> tuple[int, int]:
         """(counted, correct) over the counted hours before `hour`. The state
         when hour H closed is before(known_before(H, deadline_s))."""
-        return self.cum[bisect_left(self.hours, int(hour))]
+        n = min(max(0, bisect_left(self.counted, int(hour)) - self.start), len(self.cum) - 1)
+        return n, self.cum[n]
 
 
 def check(rows: list[dict], targets: dict, counted: list[int]) -> dict:

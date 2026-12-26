@@ -79,7 +79,7 @@ class FakeBob:
     def status(self):
         return {"currentIndexingTick": self.indexed, "initialTick": self.initial}
 
-    def tick_logs(self, from_tick, to_tick):
+    def tick_logs(self, from_tick, to_tick, keep=None):
         self.calls.append((from_tick, to_tick))
         if self.fail_from is not None and from_tick >= self.fail_from:
             raise BobError("no logs for that range")

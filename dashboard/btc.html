@@ -2732,7 +2732,12 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
       en: ["\"Exclude missing hours from any result, otherwise it will taint it making the result useless from scientific point of view\"",
            "Hours in which the network stood still no longer count in any hit rate, window or ranking computed here: our calls, the 48-hour choice of the network, the vote, the 24-hour leader, the last 100 hours and the warning signs. They are recognised by their price being stored less than 100 ticks after the hour before; on 25 Dec these are the 7 hours from 13:00 to 20:00 UTC. The hour-by-hour tape shows them hatched. The core's own ranking still contains them, because the core counted them."],
       de: ["„Exclude missing hours from any result, otherwise it will taint it making the result useless from scientific point of view“",
-           "Stunden, in denen das Netzwerk stillstand, zählen in keiner hier berechneten Trefferquote, keinem Fenster und keiner Rangliste mehr: unsere Tipps, die 48-Stunden-Auswahl des Netzes, die Abstimmung, der 24-Stunden-Beste, die letzten 100 Stunden und die Warnzeichen. Erkannt werden sie daran, dass ihr Kurs weniger als 100 Ticks nach der Stunde davor gespeichert wurde; am 25.12. sind das die 7 Stunden von 13:00 bis 20:00 UTC. Der Stundenstreifen zeigt sie schraffiert. Die eigene Rangliste des Cores enthält sie weiter, weil der Core sie gezählt hat."] }
+           "Stunden, in denen das Netzwerk stillstand, zählen in keiner hier berechneten Trefferquote, keinem Fenster und keiner Rangliste mehr: unsere Tipps, die 48-Stunden-Auswahl des Netzes, die Abstimmung, der 24-Stunden-Beste, die letzten 100 Stunden und die Warnzeichen. Erkannt werden sie daran, dass ihr Kurs weniger als 100 Ticks nach der Stunde davor gespeichert wurde; am 25.12. sind das die 7 Stunden von 13:00 bis 20:00 UTC. Der Stundenstreifen zeigt sie schraffiert. Die eigene Rangliste des Cores enthält sie weiter, weil der Core sie gezählt hat."] },
+    { d: "2026-12-26", who: "self", v: "v0.25.1",
+      en: ["After the standstill of 25 Dec this page showed almost no calls, and on 26 Dec it did not answer for a while.",
+           "Cause: the server ran out of memory. The mining messages in the network's logs have grown so much that reading them for the burn page took up to 250 MB at a time, and the calls had to wait for it after every restart. Now the logs are read in small parts, the calls no longer wait, and the status check no longer counts millions of rows. No figure changes. The missed calls stay missing: a call is only valid if it was fixed before its hour. Links to a single panel now open in the right place."],
+      de: ["Nach dem Stillstand vom 25.12. zeigte diese Seite fast keine Tipps, und am 26.12. antwortete sie zeitweise nicht.",
+           "Ursache: Dem Server ging der Arbeitsspeicher aus. Die Mining-Meldungen in den Logs des Netzwerks sind so stark gewachsen, dass das Lesen für die Burn-Seite bis zu 250 MB auf einmal brauchte, und nach jedem Neustart mussten die Tipps darauf warten. Jetzt werden die Logs in kleinen Teilen gelesen, die Tipps warten nicht mehr, und die Statusprüfung zählt keine Millionen Zeilen mehr. Keine Zahl ändert sich. Die verpassten Tipps bleiben leer: Ein Tipp gilt nur, wenn er vor seiner Stunde feststand. Links auf ein einzelnes Panel öffnen jetzt an der richtigen Stelle."] }
   ];
   function renderChanges() {
     var box = $("ch-list");
@@ -2808,6 +2813,24 @@ main > section[id] { scroll-margin-top: calc(var(--hdr-h, 76px) + var(--jump-h, 
     window.addEventListener("scroll", queue, { passive: true });
     window.addEventListener("resize", function () { measure(); queue(); }, { passive: true });
     measure(); mark();
+
+    // Opened with a panel in the address (btc.html#tape-card): the browser jumps
+    // before the panels above are filled and then sits in the wrong place. So hold
+    // the panel in view while the page grows, until the reader takes over.
+    var target = links.some(function (a) { return a.getAttribute("href") === location.hash; }) ? $(location.hash.slice(1)) : null;
+    if (!target || !window.ResizeObserver) return;
+    var hold = new ResizeObserver(function () {
+      measure();
+      var top = target.getBoundingClientRect().top + window.scrollY - hdr.offsetHeight - bar.offsetHeight - 12;
+      window.scrollTo({ top: top, behavior: "instant" });
+    });
+    function release() {
+      hold.disconnect();
+      ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (e) { window.removeEventListener(e, release); });
+    }
+    ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (e) { window.addEventListener(e, release, { passive: true }); });
+    hold.observe($("page"));
+    setTimeout(release, 20000);
   })();
 
   var loadTimer = null, ringTimer = null;

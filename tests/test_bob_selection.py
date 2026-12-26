@@ -79,3 +79,18 @@ def test_the_client_keeps_its_calls():
     # The selection helpers live beside the class, not inside it.
     for name in ("status", "current_epoch", "end_epoch_logs", "tick_logs"):
         assert callable(getattr(bobmod.BobClient, name, None)), name
+
+
+def test_a_filtered_range_is_read_in_small_parts_and_keeps_only_what_is_asked(monkeypatch):
+    from qdr import bob as bobmod
+    b = bobmod.BobClient(url="http://x")
+    asked = []
+
+    def call(method, params):
+        lo, hi = params[0]["fromTick"], params[0]["toTick"]
+        asked.append((lo, hi))
+        return [{"tick": t, "even": t % 2 == 0} for t in range(lo, hi + 1)]
+    monkeypatch.setattr(b, "_call", call)
+    got = b.tick_logs(1000, 1249, keep=lambda e: e["even"])
+    assert asked == [(lo, lo + 49) for lo in range(1000, 1250, 50)]
+    assert [e["tick"] for e in got] == list(range(1000, 1250, 2))

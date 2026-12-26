@@ -91,10 +91,10 @@ python scripts/ingest.py --backfill "${BACKFILL}" || \
 echo "[worker] checking for epochs computed by an older code version …"
 python scripts/ingest.py --refresh-stale ||   echo "[worker] stale refresh incomplete; watch will retry the live epoch" >&2
 
-# Seed the burn scan before the watch loop takes it over, so the burn page has
-# a first measured day within a minute of start rather than after one interval.
-echo "[worker] seeding the burn scan ..."
-python scripts/ingest.py --burn-scan ||   echo "[worker] burn scan incomplete; the watch loop will continue it" >&2
+# The burn scan is NOT seeded here any more: the watch loop runs it in its first
+# pass anyway. Since the tick logs carry tens of thousands of mining messages, a
+# catch-up of 48,000 ticks took over ten minutes (2026-12-26), and until it was
+# done nothing else had started -- no BTC calls, no price, no mining samples.
 
 # Fill the days BEFORE this worker existed, if asked to.
 #
@@ -161,9 +161,8 @@ if [ "$BURN_BACKFILL_DAYS" -gt 0 ] 2>/dev/null; then
   ) &
 fi
 
-# One mining reading before the watch loop, for the same reason the burn scan is
-# seeded: the page should have a measurement in hand at start, not after the
-# first interval. Two points make a curve, so the loop fills it out from here.
+# One mining reading before the watch loop: the page should have a measurement
+# in hand at start, not after the first interval. Two points make a curve, so the loop fills it out from here.
 echo "[worker] taking a first mining sample ..."
 python scripts/ingest.py --mining-sample ||   echo "[worker] no node answered; the watch loop will keep trying" >&2
 

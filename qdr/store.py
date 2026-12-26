@@ -2496,6 +2496,12 @@ class Store:
                 "SELECT MIN(found_at) FROM price_trendlines").fetchone()
         return int(r[0]) if r and r[0] is not None else None
 
+    def report_count(self) -> int:
+        """Stored reports, for the liveness probe: stats() also counts tables of
+        millions of rows and holds the lock meanwhile."""
+        with self._lock:
+            return int(self._conn.execute("SELECT COUNT(*) FROM reports").fetchone()[0] or 0)
+
     def stats(self) -> dict:
         with self._lock:
             def one(q: str, *a) -> int:
