@@ -116,19 +116,30 @@ CREATE INDEX IF NOT EXISTS ix_linkage_epoch ON linkage(epoch);
 -- emission, not by a transfer the RPC exposes (see DATA_SOURCES §6.2), so revenue
 -- has to be measured as the delta of these cumulative counters across an epoch
 -- boundary. /v1/balances is current-state only, which is exactly why we snapshot.
-CREATE TABLE IF NOT EXISTS balance_snapshots (
-    identity        TEXT NOT NULL,
-    tick            INTEGER NOT NULL,
-    epoch           INTEGER,
-    balance         INTEGER NOT NULL DEFAULT 0,
-    incoming_amount INTEGER NOT NULL DEFAULT 0,
-    outgoing_amount INTEGER NOT NULL DEFAULT 0,
-    incoming_count  INTEGER NOT NULL DEFAULT 0,
-    taken_at        INTEGER NOT NULL,
-    PRIMARY KEY (identity, tick)
+--
+-- The counters are read every 5 minutes and rarely differ, so a row is a RUN of
+-- equal readings: seen from first_tick to last_tick, n times. Incoming, outgoing
+-- and count only ever grow, so equal at both ends means equal in between --
+-- nothing is lost against one row per reading, which until v0.25.2 made up
+-- several gigabytes (table balance_snapshots, condensed by the worker).
+CREATE TABLE IF NOT EXISTS balance_identity (
+    id        INTEGER PRIMARY KEY,
+    identity  TEXT NOT NULL UNIQUE
 );
-CREATE INDEX IF NOT EXISTS ix_balsnap_epoch ON balance_snapshots(epoch);
-CREATE INDEX IF NOT EXISTS ix_balsnap_ident ON balance_snapshots(identity, tick);
+CREATE TABLE IF NOT EXISTS balance_runs (
+    who             INTEGER NOT NULL,   -- balance_identity.id
+    first_tick      INTEGER NOT NULL,
+    last_tick       INTEGER NOT NULL,
+    epoch           INTEGER,
+    balance         INTEGER NOT NULL,
+    incoming_amount INTEGER NOT NULL,
+    outgoing_amount INTEGER NOT NULL,
+    incoming_count  INTEGER NOT NULL,
+    n               INTEGER NOT NULL,   -- readings
+    first_at        INTEGER NOT NULL,
+    last_at         INTEGER NOT NULL,
+    PRIMARY KEY (who, first_tick)
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS reports (
     epoch        INTEGER NOT NULL,
@@ -592,6 +603,8 @@ class Store:
         self._pools: dict[int, AntPool] = {}        # the colony's solutions, per epoch
         self._pools_lock = threading.RLock()
         self._ants_moved = False
+        self._balances_condensed = False
+        self._balances_lock = threading.RLock()
         self._archived: set[int] = set()
         try:
             self._conn = self._open(self.path)
@@ -867,51 +880,159 @@ class Store:
         Snapshots are immutable observations, so a repeat at the same tick is a
         no-op rather than an update.
         """
-        now = int(time.time())
         rows = [
             (s["identity"], int(s["tick"]), epoch, int(s.get("balance", 0)),
              int(s.get("incoming_amount", 0)), int(s.get("outgoing_amount", 0)),
-             int(s.get("incoming_count", 0)), now)
+             int(s.get("incoming_count", 0)), int(time.time()))
             for s in snapshots if s.get("identity") and s.get("tick") is not None
         ]
         if not rows:
             return 0
+        self.condense_balances()
         with self._tx() as c:
-            c.executemany(
-                "INSERT INTO balance_snapshots (identity,tick,epoch,balance,incoming_amount,"
-                "outgoing_amount,incoming_count,taken_at) VALUES (?,?,?,?,?,?,?,?) "
-                "ON CONFLICT(identity,tick) DO NOTHING", rows,
-            )
+            for r in rows:
+                self._put_reading(c, *r)
         return len(rows)
 
-    def latest_snapshot_before(self, identity: str, tick: int) -> Optional[dict]:
-        """The newest snapshot for an identity at or before `tick`."""
+    @staticmethod
+    def _balance_id(c: sqlite3.Connection, identity: str) -> int:
+        r = c.execute("SELECT id FROM balance_identity WHERE identity=?", (identity,)).fetchone()
+        return int(r[0]) if r else int(c.execute("INSERT INTO balance_identity (identity) VALUES (?)",
+                                                 (identity,)).lastrowid)
+
+    def _put_reading(self, c: sqlite3.Connection, identity: str, tick: int, epoch: Optional[int], *rest: int) -> None:
+        """One reading: it falls into a run, extends one, or starts a new one."""
+        values, at = (epoch, *rest[:4]), rest[4]
+        who = self._balance_id(c, identity)
+        cols = "first_tick, last_tick, epoch, balance, incoming_amount, outgoing_amount, incoming_count"
+        prev = c.execute(f"SELECT {cols} FROM balance_runs WHERE who=? AND first_tick<=? "
+                         "ORDER BY first_tick DESC LIMIT 1", (who, tick)).fetchone()
+        if prev and tick <= prev[1]:
+            return                                      # seen already, before and after
+        if prev and tuple(prev)[2:] == values:
+            c.execute("UPDATE balance_runs SET last_tick=?, last_at=?, n=n+1 WHERE who=? AND first_tick=?",
+                      (tick, at, who, prev[0]))
+            return
+        nxt = c.execute(f"SELECT {cols} FROM balance_runs WHERE who=? AND first_tick>? "
+                        "ORDER BY first_tick LIMIT 1", (who, tick)).fetchone()
+        if nxt and tuple(nxt)[2:] == values:            # a reading that came in late
+            c.execute("UPDATE balance_runs SET first_tick=?, n=n+1 WHERE who=? AND first_tick=?", (tick, who, nxt[0]))
+            return
+        c.execute("INSERT INTO balance_runs VALUES (?,?,?,?,?,?,?,?,1,?,?)", (who, tick, tick, *values, at, at))
+
+    def _old_balances(self) -> bool:
         with self._lock:
-            r = self._conn.execute(
-                "SELECT * FROM balance_snapshots WHERE identity=? AND tick<=? "
-                "ORDER BY tick DESC LIMIT 1", (identity, tick),
-            ).fetchone()
+            return self._conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                                      "AND name='balance_snapshots'").fetchone() is not None
+
+    def condense_balances(self, batch: int = 100_000) -> None:
+        """Once: turn the readings kept one by one until v0.25.2 into runs. The
+        old table goes only if every reading is accounted for. Done by the
+        worker, never when a store is opened; a cut-short attempt starts over."""
+        with self._balances_lock:
+            if self._balances_condensed:
+                return
+            if self._old_balances():
+                t0 = time.time()
+                src = sqlite3.connect(str(self.path), timeout=60)
+                try:
+                    with self._tx() as c:
+                        c.execute("DELETE FROM balance_runs")   # of an attempt cut short
+                    ids: dict[str, int] = {}
+                    open_runs: dict[str, list] = {}
+                    late: list[tuple] = []                      # a tick at or before the run's last
+                    upto = seen = 0
+                    while True:
+                        rows = src.execute(
+                            "SELECT rowid, identity, tick, epoch, balance, incoming_amount, outgoing_amount, "
+                            "incoming_count, taken_at FROM balance_snapshots WHERE rowid>? ORDER BY rowid LIMIT ?",
+                            (upto, int(batch))).fetchall()
+                        done = []
+                        for r in rows:
+                            ident, tick, values, at = r[1], r[2], r[3:8], r[8]
+                            run = open_runs.get(ident)
+                            if run and tick <= run[1]:
+                                late.append(r[1:])
+                            elif run and run[2] == values:
+                                run[1], run[3], run[5] = tick, run[3] + 1, at
+                            else:
+                                if run:
+                                    done.append((ident, run))
+                                open_runs[ident] = [tick, tick, values, 1, at, at]
+                        seen += len(rows)
+                        if not rows:
+                            done = list(open_runs.items())
+                        with self._tx() as c:
+                            for ident, _ in done:
+                                if ident not in ids:
+                                    ids[ident] = self._balance_id(c, ident)
+                            c.executemany("INSERT INTO balance_runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                                          [(ids[i], v[0], v[1], *v[2], v[3], v[4], v[5]) for i, v in done])
+                        if not rows:
+                            break
+                        upto = int(rows[-1][0])
+                    want = int(src.execute("SELECT COUNT(*) FROM balance_snapshots").fetchone()[0])
+                finally:
+                    src.close()
+                with self._tx() as c:
+                    kept = int(c.execute("SELECT COALESCE(SUM(n),0) FROM balance_runs").fetchone()[0])
+                    ok = kept + len(late) == seen == want
+                    for r in late:
+                        self._put_late(c, r)
+                    runs = int(c.execute("SELECT COUNT(*) FROM balance_runs").fetchone()[0])
+                    if ok:
+                        c.execute("DROP TABLE balance_snapshots")
+                print(f"[store] {want} balance readings condensed to {runs} runs ({len(late)} late) in "
+                      f"{time.time() - t0:.0f} s" + ("" if ok else " -- INCOMPLETE, the old table stays"), flush=True)
+                if not ok:
+                    return          # reads keep using the old table; the next start tries again
+            self._balances_condensed = True
+
+    def _put_late(self, c: sqlite3.Connection, r: tuple) -> None:
+        """A reading out of order. Inside a run whose values it contradicts (a
+        node that lagged behind) it splits the run, so that nothing is lost."""
+        ident, tick, values, at = r[0], r[1], tuple(r[2:7]), r[7]
+        who = self._balance_id(c, ident)
+        run = c.execute("SELECT * FROM balance_runs WHERE who=? AND first_tick<=? AND last_tick>=?",
+                        (who, tick, tick)).fetchone()
+        if run is None:
+            self._put_reading(c, ident, tick, *values, at)
+            return
+        run = tuple(run)
+        if run[3:8] == values:
+            c.execute("UPDATE balance_runs SET n=n+1 WHERE who=? AND first_tick=?", (who, run[1]))
+            return
+        c.execute("DELETE FROM balance_runs WHERE who=? AND first_tick=?", (who, run[1]))
+        for a, b, v, n, t in ((run[1], tick - 1, run[3:8], run[8] - 1, run[9]), (tick, tick, values, 1, at),
+                              (tick + 1, run[2], run[3:8], 1, run[10])):
+            if a <= b:
+                c.execute("INSERT INTO balance_runs VALUES (?,?,?,?,?,?,?,?,?,?,?)", (who, a, b, *v, n, t, t))
+
+    def _reading(self, identity: str, tick: int, sql: str, old: str) -> Optional[dict]:
+        with self._lock:
+            if self._old_balances():
+                r = self._conn.execute(old, (identity, tick)).fetchone()
+                return dict(r) if r else None
+            r = self._conn.execute("SELECT i.identity, r.* FROM balance_runs r JOIN balance_identity i ON i.id=r.who "
+                                   "WHERE i.identity=? AND " + sql, (identity, tick)).fetchone()
         return dict(r) if r else None
+
+    def latest_snapshot_before(self, identity: str, tick: int) -> Optional[dict]:
+        """An identity's counters as last known at `tick`. Its `tick` is the last
+        one up to `tick` for which they are certain."""
+        r = self._reading(identity, tick, "r.first_tick<=? ORDER BY r.first_tick DESC LIMIT 1",
+                          "SELECT * FROM balance_snapshots WHERE identity=? AND tick<=? ORDER BY tick DESC LIMIT 1")
+        if r and "last_tick" in r:
+            r["tick"] = min(r["last_tick"], int(tick))
+        return r
 
     def first_snapshot_after(self, identity: str, tick: int) -> Optional[dict]:
-        """The oldest snapshot for an identity at or after `tick`."""
-        with self._lock:
-            r = self._conn.execute(
-                "SELECT * FROM balance_snapshots WHERE identity=? AND tick>=? "
-                "ORDER BY tick ASC LIMIT 1", (identity, tick),
-            ).fetchone()
-        return dict(r) if r else None
-
-    def snapshot_ticks(self, epoch: Optional[int] = None) -> list[int]:
-        with self._lock:
-            if epoch is None:
-                rows = self._conn.execute(
-                    "SELECT DISTINCT tick FROM balance_snapshots ORDER BY tick").fetchall()
-            else:
-                rows = self._conn.execute(
-                    "SELECT DISTINCT tick FROM balance_snapshots WHERE epoch=? ORDER BY tick",
-                    (epoch,)).fetchall()
-        return [r["tick"] for r in rows]
+        """An identity's first counters known from `tick` on."""
+        r = self._reading(identity, tick, "r.last_tick>=? ORDER BY r.first_tick LIMIT 1",
+                          "SELECT * FROM balance_snapshots WHERE identity=? AND tick>=? ORDER BY tick ASC LIMIT 1")
+        if r and "first_tick" in r:
+            r["tick"] = max(r["first_tick"], int(tick))
+        return r
 
     # -- reports -----------------------------------------------------------
     def put_report(self, epoch: int, payload: dict, status: str) -> None:
@@ -1510,6 +1631,7 @@ class Store:
                         c.execute("DROP TABLE ant_solutions")
                         c.execute("DROP TABLE IF EXISTS colony_scan")
             self._ants_moved = True
+            self.condense_balances()
             try:
                 self.compact()
             except sqlite3.Error as e:      # the space is reused anyway; tried again on the next start
@@ -1547,6 +1669,15 @@ class Store:
             size, free = pragma("page_count"), pragma("freelist_count")
             page = pragma("page_size")
             if free * page < min_free_bytes or free * 4 < size:
+                return False
+            # VACUUM writes the remaining data twice (a temporary file, then the
+            # WAL) before the old space is freed. Never fill a disk others use.
+            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            need = 2 * (size - free) * page + 512 * 2 ** 20
+            room = min(shutil.disk_usage(p).free for p in {str(self.path.parent), tempfile.gettempdir()})
+            if room < need:
+                print(f"[store] {free * page / 2 ** 20:.0f} MB of the database are unused, but compacting needs "
+                      f"{need / 2 ** 20:.0f} MB and {room / 2 ** 20:.0f} MB are free: the space is reused instead", flush=True)
                 return False
             t0 = time.time()
             self._conn.execute("VACUUM")
@@ -2570,7 +2701,9 @@ class Store:
                 "reports": one("SELECT COUNT(*) FROM reports"),
                 "transfers": one("SELECT COUNT(*) FROM transfers"),
                 "linkage_edges": one("SELECT COUNT(*) FROM linkage"),
-                "balance_snapshots": one("SELECT COUNT(*) FROM balance_snapshots"),
+                "balance_snapshots": one("SELECT COUNT(*) FROM balance_snapshots" if self._old_balances()
+                                         else "SELECT SUM(n) FROM balance_runs"),
+                "balance_runs": one("SELECT COUNT(*) FROM balance_runs"),
                 "burn_buckets": one("SELECT COUNT(*) FROM burn_buckets"),
                 "burn_totals": one("SELECT COUNT(*) FROM burn_totals"),
                 "mining_samples": one("SELECT COUNT(*) FROM mining_samples"),

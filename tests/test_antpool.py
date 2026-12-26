@@ -160,7 +160,7 @@ def test_the_old_table_stays_if_a_solution_did_not_arrive(tmp_path, monkeypatch)
     assert s._conn.execute("SELECT COUNT(*) FROM ant_solutions").fetchone()[0] == 100
 
 
-def test_unused_space_goes_back_to_the_disk(tmp_path):
+def test_unused_space_goes_back_to_the_disk(tmp_path, monkeypatch):
     s = Store(tmp_path / "q.db", allow_fallback=False)
     with s._tx() as c:
         c.execute("CREATE TABLE junk (x)")
@@ -170,6 +170,12 @@ def test_unused_space_goes_back_to_the_disk(tmp_path):
     assert s.compact(min_free_bytes=1) is False                 # nothing unused yet
     with s._tx() as c:
         c.execute("DROP TABLE junk")
+    from collections import namedtuple
+    from qdr import store as store_mod
+    real = store_mod.shutil.disk_usage
+    monkeypatch.setattr(store_mod.shutil, "disk_usage", lambda p: namedtuple("U", "free")(2 ** 20))
+    assert s.compact(min_free_bytes=1) is False                 # it would fill the disk
+    monkeypatch.setattr(store_mod.shutil, "disk_usage", real)
     assert s.compact(min_free_bytes=1) is True
     assert s.path.stat().st_size < big / 2
     assert "q.db" in s.stats()["db_mb"] and s.stats()["db_mb"]["disk_free"] > 0
