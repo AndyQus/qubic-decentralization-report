@@ -35,7 +35,8 @@ graded on -- the first frame plus the live hours stored in a tick before the
 anchor, which follow from the price series' append ticks.
 
 Measured 2026-11-18: one walk takes ~11 s on one core; the leading lineage of
-epoch 240 was 111 deep after 2.5 h and grew by ~45 per hour.
+epoch 240 was 111 deep after 2.5 h and grew by ~45 per hour. The replayer comes in
+two builds, one per network design (pick_replayer).
 """
 from __future__ import annotations
 
@@ -78,13 +79,24 @@ def memory_limit_bytes() -> Optional[int]:
     return None
 
 
-def pick_replayer() -> str:
-    """QDR_REPLAYER if set; else the AVX2 build where the CPU has AVX2, the
-    portable build where it does not (an AVX2 binary dies on SIGILL there)."""
+# qubic/core v1.319.0 (epoch 246, PR #1118) dropped the neurons' lookup tables --
+# every neuron computes (a + b) % 3 -- and walks 50,000 mutations instead of 1,000.
+# Neither design can rebuild the other's networks, so the image carries both
+# replayers and the running epoch picks one.
+WIRING_ONLY_FROM_EPOCH = 246
+
+
+def pick_replayer(epoch: Optional[int] = None) -> str:
+    """The replayer for `epoch` (None: the newest design). QDR_REPLAYER if set;
+    else the AVX2 build where the CPU has AVX2, the portable build where it does
+    not (an AVX2 binary dies on SIGILL there)."""
     env = os.environ.get("QDR_REPLAYER")
     if env:
         return env
-    fast, portable = "/usr/local/bin/qdr-replay", "/usr/local/bin/qdr-replay-portable"
+    fast = "/usr/local/bin/qdr-replay"
+    if epoch is not None and int(epoch) < WIRING_ONLY_FROM_EPOCH:
+        fast += "-lut"
+    portable = fast + "-portable"
     if cpu_has_avx2() is False and os.path.isfile(portable):
         return portable
     return fast
@@ -93,9 +105,12 @@ def pick_replayer() -> str:
 REPLAYER = pick_replayer()
 SCAN_CHUNK_TICKS = 500
 SCAN_MAX_CALLS = int(os.environ.get("QDR_COLONY_SCAN_CALLS", "40"))
-# Walks per tracker step: ~11 s each, so a step stays a few minutes and the
-# call for the next hour is never stuck behind a long catch-up.
+# Walks per tracker step, and the seconds after which no further walk is begun:
+# a step stays a few minutes and the call for the next hour is never stuck behind
+# a long catch-up. From epoch 246 a walk takes 10-30 s (2026-12-29, a desktop
+# core), so there the time is what ends a step.
 WALKS_PER_STEP = int(os.environ.get("QDR_COLONY_WALKS", "25"))
+WALK_SECONDS = float(os.environ.get("QDR_COLONY_WALK_SECONDS", "300"))
 SHIFT_CAP = 168
 
 # Which network makes the call (docs/CONCEPT_BTC_RANKING.de.md). CFB, 2026-11-24:
@@ -108,6 +123,7 @@ SHIFT_CAP = 168
 # practice". "?" is an abstention (CFB), never a hit or a miss.
 LINES = int(os.environ.get("QDR_COLONY_LINES", "4"))
 SIDE_WALKS_PER_STEP = int(os.environ.get("QDR_COLONY_SIDE_WALKS", "10"))
+SIDE_WALK_SECONDS = float(os.environ.get("QDR_COLONY_SIDE_WALK_SECONDS", "120"))
 RECORD_WINDOW_H = int(os.environ.get("QDR_COLONY_WINDOW_H", "48"))
 RECORD_MIN_DECIDED = int(os.environ.get("QDR_COLONY_MIN_DECIDED", "12"))
 RANKING_SHOWN = 10
@@ -123,7 +139,7 @@ SIDE_PEERS = 5
 # ~2 adjacent links of 256 (measured on epoch 245's top 25: 44-54 %, 0-5).
 LINK_ORDER_FROM_EPOCH = 245
 LINK_FLAG_SHARE = 0.9
-LUT_PER_NEURON = 9            # 3^K with K = 2 neighbours
+LUT_PER_NEURON = 9            # 3^K with K = 2 neighbours, before WIRING_ONLY_FROM_EPOCH
 NEIGHBOURS = 2
 
 
@@ -423,9 +439,10 @@ def select_network(cands: list[dict], min_decided: Optional[int] = None) -> Opti
 
 # -- where a network's links point ----------------------------------------------------
 
-def link_directions(ann: str) -> Optional[dict]:
+def link_directions(ann: str, lut: int = 0) -> Optional[dict]:
     """Count where a network's links point, from its ANN dump (qubic/core's
-    layout: P*K uint16 wiring LE, then P*9 LUT bytes -- 13 bytes per neuron).
+    layout: P*K uint16 wiring LE, then P*`lut` LUT bytes: 9 per neuron before
+    WIRING_ONLY_FROM_EPOCH, none since).
 
     lower / higher: links to a neuron with a lower / higher index than the one
     reading it (a neuron reading itself counts in neither); prev / next: links
@@ -435,7 +452,7 @@ def link_directions(ann: str) -> Optional[dict]:
         raw = bytes.fromhex(ann or "")
     except ValueError:
         return None
-    per = NEIGHBOURS * 2 + LUT_PER_NEURON
+    per = NEIGHBOURS * 2 + lut
     if not raw or len(raw) % per:
         return None
     p = len(raw) // per
@@ -624,6 +641,7 @@ class Tracker:
     def __init__(self, store, replayer: Optional[Replayer] = None):
         self.store = store
         self.rep = replayer or Replayer()
+        self.rep_by_epoch = replayer is None     # one given by the caller stays
         self.epoch: Optional[int] = None
         self.verified: Optional[dict] = None     # newest verified node of the best-score lineage
         self.bad: set[str] = set()               # side-line nodes that did not reproduce their error
@@ -688,9 +706,13 @@ class Tracker:
 
         if epoch != self.epoch:
             self.rep.close()
+            if self.rep_by_epoch:
+                self.rep.path = pick_replayer(epoch)
             self.epoch, self.verified = epoch, None
             self.bad = set()
             self.heal_tried = set()
+        if not Replayer.available(self.rep.path):
+            return self.status(state="no-replayer", detail="this epoch's replayer is not installed in this image")
         # The previous epoch's solutions serve the warning signs until the
         # prediction count of the running one begins; then they are condensed.
         rd = self.store.prediction_read()
@@ -776,9 +798,10 @@ class Tracker:
     # -- rebuilding --------------------------------------------------------------
 
     def _advance(self, epoch: int, chain: list[dict], peers: list[str], live_ticks: list[int],
-                 budget: int) -> dict:
+                 budget: int, seconds: float = WALK_SECONDS) -> dict:
         """Rebuild up to `budget` more nodes of one lineage, from the deepest one
-        already rebuilt (in this process, or saved). Every node rebuilt has its
+        already rebuilt (in this process, or saved); none is begun once `seconds`
+        of walking are spent. Every node rebuilt has its
         outputs kept. `last` is (index, node, error, shift) of the deepest
         verified node, None if there is none yet."""
         start = 0
@@ -802,10 +825,13 @@ class Tracker:
         walk_time = 0.0
         last = None
         for i in range(start, min(len(chain), start + max(0, budget))):
+            if walk_time >= seconds:
+                break
             node = chain[i]
             anchor = anchor_digest(self.store, node["anchor_tick"], peers)
             if anchor is None:
-                return {"state": "anchor-unavailable", "tick": node["anchor_tick"], "walked": walked}
+                return {"state": "anchor-unavailable", "tick": node["anchor_tick"], "walked": walked,
+                        "walk_time": walk_time}
             parent = "root" if i == 0 else ref_id(chain[i - 1])
             limit = shift_limit_at(node["anchor_tick"], live_ticks, cap)
             t0 = time.time()
@@ -814,7 +840,7 @@ class Tracker:
             walked += 1
             if err != node["score"]:
                 self.rep.known.pop(ref_id(node), None)
-                return {"state": "mismatch", "node": node, "error": err, "walked": walked}
+                return {"state": "mismatch", "node": node, "error": err, "walked": walked, "walk_time": walk_time}
             self._keep_outputs(epoch, node, err, shift, i + 1)
             last = (i, node, err, shift)
 
@@ -846,7 +872,8 @@ class Tracker:
         line, no walk. Empty before LINK_ORDER_FROM_EPOCH."""
         if int(epoch) < LINK_ORDER_FROM_EPOCH:
             return {}
-        d = link_directions(self.rep.dump(ref_id(node))[1])
+        lut = LUT_PER_NEURON if int(epoch) < WIRING_ONLY_FROM_EPOCH else 0
+        d = link_directions(self.rep.dump(ref_id(node))[1], lut)
         if d is None:
             return {}
         return {"links_lower": d["lower"], "links_higher": d["higher"],
@@ -878,7 +905,7 @@ class Tracker:
         out: list[dict] = []
         if not tips:
             return out
-        budget = SIDE_WALKS_PER_STEP
+        budget, seconds = SIDE_WALKS_PER_STEP, SIDE_WALK_SECONDS
         k = self.side_turn % len(tips)
         self.side_turn += 1
         # Tick data for a side line's anchors from the first few nodes only:
@@ -901,12 +928,13 @@ class Tracker:
             if any(ref_id(n) in self.bad for n in chain):
                 out.append(dict(row, state="mismatch"))
                 continue
-            if budget <= 0:
+            if budget <= 0 or seconds <= 0:
                 depth = max((i + 1 for i, n in enumerate(chain) if ref_id(n) in self.rep.known), default=0)
                 out.append(dict(row, depth=depth, state="waiting"))
                 continue
-            adv = self._advance(epoch, chain, near, live_ticks, budget)
+            adv = self._advance(epoch, chain, near, live_ticks, budget, seconds)
             budget -= adv["walked"]
+            seconds -= adv.get("walk_time", 0.0)
             if adv["state"] == "mismatch":
                 self.bad.add(ref_id(adv["node"]))
                 out.append(dict(row, state="mismatch"))

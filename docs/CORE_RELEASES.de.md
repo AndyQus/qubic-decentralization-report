@@ -17,6 +17,7 @@ Konzept-Dokumenten (`CONCEPT_BTC_RANKING.de.md`, `CONCEPT_BTC_PREDICTION.de.md`)
 
 | Core-Version | Veröffentlicht (UTC) | Epoche | Was sich für diese Seite geändert hat | Unsere Version |
 |---|---|---|---|---|
+| [v1.319.0](#v13190--epoche-246) | noch nicht (Stand 2026-12-29) | 246 | Netze ohne Rechentabellen, 50.000 Mutationen je Lösung; Verdrängung nach Rangliste | v0.26.0 |
 | [v1.318.0](#v13180--epoche-245) | 2026-12-23 07:57 | 245 | Rechenregel der Netze (nacheinander statt gleichzeitig); Schwelle 4100 für Kandidaten; Verdrängung von Kandidaten | v0.22.0 |
 | [v1.317.0 / v1.317.1](#v13170--v13171--epoche-244) | 2026-12-16 09:25 / 12:07 | 244 | Neues Netz-Design (128 Neuronen, 2 Nachbarn, kein Startzustand) | v0.20.2 |
 | [v1.316.0](#v13160--epoche-243) | 2026-12-09 08:59 | 243 | Frist 60 Min. vor der Stunde, Schwelle 8760, Kandidaten werden gezählt | v0.19.0 |
@@ -38,6 +39,56 @@ Konzept-Dokumenten (`CONCEPT_BTC_RANKING.de.md`, `CONCEPT_BTC_PREDICTION.de.md`)
 4. **Die Lücke am Epochenende** — `BPP9000_SHIFT_CAP` (168): Der Core sagt nur 168 Stunden ab der
    Basis-Stunde der Epoche vorher, die letzten Stunden vor jedem Epochenwechsel bekommen deshalb keinen
    Tipp.
+
+---
+
+## v1.319.0 — Epoche 246
+
+**Noch nicht veröffentlicht.** Dieser Abschnitt beschreibt den Stand vom 2026-12-29: Commit `a0d2f25`
+(„update params for epoch 246 / v1.319.0“, Epoche 246 ab Tick 95.050.000). In PR #1118 steht „The parameters
+haven't been finalized yet“, die Veröffentlichung muss also damit verglichen werden. **Unsere Version:**
+v0.26.0, vorbereitet am 2026-12-29.
+
+**Ankündigung.** Come-from-Beyond auf Discord, 2026-12-28, an AndyQus, Pomm3sgab3l und QubicChurch:
+
+> Next epoch we are testing extrapolation capability of the colony by disabling it on individual level
+>
+> If colony doesn't possess extrapolation skill the predictions should collapse to coin flip
+
+Sinngemäß: In der nächsten Epoche wird getestet, ob die Kolonie als Ganzes extrapolieren kann, indem es den
+einzelnen Netzen genommen wird. Kann sie es nicht, müssten die Vorhersagen zum Münzwurf werden.
+
+**Was sich im Core geändert hat**
+
+| PR | Änderung | Betrifft diese Seite? |
+|---|---|---|
+| #1118 | **Keine Rechentabellen mehr:** Jedes Neuron rechnet (a + b) % 3 aus seinen zwei Nachbarn. Ein Netz ist nur noch seine Verdrahtung, 512 statt 1664 Byte. Das ist vermutlich der angekündigte Test; eine Begründung nennt der PR nicht. | **Ja** — die Netze ließen sich nicht nachbauen, die Seite zeigte keinen Tipp. |
+| #1118 | **50.000 Mutationen** je Lösung statt 1.000 (`BPP9000_NUMBER_OF_MUTATIONS`). | **Ja** — der Referenzcode braucht rund 260 s je Lösung. |
+| #1119 | **Verdrängung** nach der Rangliste: Ein nach Trefferquote gerankter Kandidat wird nur verdrängt, wenn alle gerankt sind, die niedrigste Quote zuerst. | Nein: Wer verdrängt wurde, liest die Seite von der Node. |
+| #1115 | Platz für 50 Millionen Lösungen je Epoche (schon in v1.318.1, veröffentlicht am 2026-12-28 für die laufende Epoche 245). | Nein. |
+
+**Unverändert:** `BPP9000_SHIFT_CAP` = 168 (die Lücke am Epochenende bleibt), Frist (3600 s), 50 richtige
+Stunden, die Schwellen (8760 / 4100 für Vorhersagen, 4350 für eine Lösung, 3504 für den Shift) und die
+Nachrichten. Im Zweig `testnets/release-319` stehen auch andere Werte (etwa 5400, 4400, 120 s); sie gelten nur
+im Testnetz. Antworten UP/DOWN/UNKNOWN, angekündigt für „in a few epochs“, stehen noch nicht im Code.
+
+**Was diese Seite geändert hat (v0.26.0)**
+
+- **`tools/replayer`** — eine Quelle, zwei Programme. `build.sh` erkennt, ob die Referenz des Cores
+  Rechentabellen hat. Das Image enthält `qdr-replay` (ab Epoche 246) und `qdr-replay-lut` (v1.318.0, für den
+  Rest von Epoche 245), `qdr/colony.py` wählt nach Epoche.
+- **`fastwalk.h`** — ein Trit sind zwei Bits, deshalb werden 256 Netze auf einmal gerechnet. Die nächsten 256
+  Schritte werden am aktuellen Netz probiert, der erste angenommene zählt; die Reihenfolge der Entscheidungen
+  ist damit die der Referenz. *Geprüft:* `check_fastwalk.cpp` vergleicht mit dem Walk der Referenz (40 Walks:
+  jede Zahl von Änderungen je Schritt, wandernde Rahmen, Zeitüberschreitungen), und die Referenzwerte des Cores
+  stimmen in Fehler, Shift und Netz-Hash (Ketten 0, 5, 11 und 23, 7 Lösungen, AVX2 und portabel). 10–30 s je
+  Lösung auf einem Desktop-PC.
+- **Zeit je Schritt** — der Nachbau hört nach 300 s (Linie mit dem besten Score) und 120 s (die anderen) auf,
+  damit der Tipp für die nächste Stunde nicht wartet.
+- **Verbindungsrichtung** (Warnzeichen) — liest das kürzere Netzformat.
+
+**Noch zu prüfen:** die veröffentlichte Version gegen `a0d2f25`, echte Lösungen der Epoche 246, die
+Geschwindigkeit auf dem Server.
 
 ---
 

@@ -11,7 +11,9 @@ itself (core doc/ant_colony_mining.md 2.4a). Rules as of v1.316.0 (epoch 243):
     two groups on their own;
   * from v1.318.0 (epoch 245) a candidate can be evicted: when the candidate
     entries are full, a new candidate with a strictly better solution takes the
-    entry of the worst one, which loses its answers and counted hours. Message 84
+    entry of the worst one, which loses its answers and counted hours (from
+    v1.319.0, epoch 246: the last one in the ranking order, so a candidate ranked
+    by accuracy goes only when all are). Message 84
     then no longer names it as qualified. Its last stored reply is dropped here
     (see `read`), so it leaves the ranking and the 24-hour leader as it leaves
     the core's table; should it come back, the core starts it as a new identity

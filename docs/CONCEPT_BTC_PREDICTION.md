@@ -66,6 +66,10 @@ Source: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
 > previous value of one with a higher index (before, every neuron read the previous step only).
 > `tools/replayer` follows this from v0.22.0 and again matches the core's new reference values. Every
 > core release and what changed for this page: `docs/CORE_RELEASES.md`.
+>
+> **From epoch 246 (qubic/core v1.319.0, as prepared on 2026-12-29, PR #1118) the neurons have no LUTs:**
+> every neuron computes (a + b) % 3 of its two neighbours, so a network is its wiring alone, and a walk
+> has 50,000 mutations instead of 1,000. `tools/replayer` follows this from v0.26.0, 256 networks at a time.
 
 - **Error** = number of wrong trits in the 8,760-hour frame. Fewer is better.
 - **Acceptance threshold** (epoch 240): 4,350 errors, i.e. just better than a coin toss.
@@ -74,7 +78,7 @@ Source: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
   can only move as far as real new hours have already been stored (`shiftLimit`). A higher shift
   always beats a lower error.
 - **Colony**: every mining identity has a tree. A child inherits its parent's network, mutates the
-  wiring (1,000 steps, seed from pubkey, nonce and anchor tick) and has to beat the parent. That
+  wiring (1,000 steps, 50,000 from epoch 246; seed from pubkey, nonce and anchor tick) and has to beat the parent. That
   holds **on the child's data**, i.e. including the new hours.
 - **New hours**: the leader of every 5th tick may ask the oracle for the next missing hour, at the
   earliest 300 s after the full hour. After 24 h of outage the hour is filled with the previous

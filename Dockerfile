@@ -12,9 +12,15 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 FROM ubuntu:24.04 AS replayer
 RUN apt-get update && apt-get install -y --no-install-recommends clang-18 git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-ARG QUBIC_CORE_TAG=v1.318.0
+# Two network designs, two builds: qdr-replay for epoch 246 on, qdr-replay-lut for the
+# epochs before (qdr/colony.py picks by epoch). The commit is v1.319.0 as prepared on
+# 2026-12-29 ("update params for epoch 246 / v1.319.0"); use the tag once it exists.
+ARG QUBIC_CORE_TAG=a0d2f2590f5675101d4944df66b6b1a3a79227a3
+ARG QUBIC_CORE_TAG_LUT=v1.318.0
 COPY tools/replayer/ /src/
-RUN tr -d '\r' < /src/build.sh > /src/build.unix.sh && OUT=/qdr-replay sh /src/build.unix.sh "$QUBIC_CORE_TAG"
+RUN tr -d '\r' < /src/build.sh > /src/build.unix.sh \
+    && OUT=/qdr-replay sh /src/build.unix.sh "$QUBIC_CORE_TAG" \
+    && OUT=/qdr-replay-lut sh /src/build.unix.sh "$QUBIC_CORE_TAG_LUT"
 
 FROM python:3.12-slim
 WORKDIR /app
@@ -25,7 +31,7 @@ ENV PYTHONUNBUFFERED=1 \
     DATA_DIR=/data \
     PORT=8000
 
-COPY --from=replayer /qdr-replay /qdr-replay-portable /usr/local/bin/
+COPY --from=replayer /qdr-replay /qdr-replay-portable /qdr-replay-lut /qdr-replay-lut-portable /usr/local/bin/
 COPY --from=build /wheels /wheels
 COPY requirements.txt .
 RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt \

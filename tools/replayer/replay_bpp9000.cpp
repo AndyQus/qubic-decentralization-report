@@ -13,12 +13,22 @@
 //   dump <id>      -> "ann <id> <shift> <annHex>"
 //   calls <id> <n> -> "calls <id> <trits>"   outputs of emits WINDOW_WIDTH .. +n-1
 //
-// ANN layout (as qubic/core exports it, v1.317.0 on): P*K uint16 wiring (LE),
-// then P*9 LUT bytes; K = 2 neighbours, no start state (every neuron starts at
+// ANN layout (as qubic/core exports it, v1.317.0 on): P*K uint16 wiring (LE), K = 2
+// neighbours; up to v1.318 then P*9 LUT bytes. No start state (every neuron starts at
 // UNKNOWN), neuron 0 is the output. A walk whose parent is unknown answers
 // "err <id> no-parent".
+//
+// One source for two network designs: build.sh sets QDR_WIRING_ONLY when the core's
+// reference has no LUTs (v1.319.0 on: every neuron computes (a + b) % 3), and that
+// build walks with fastwalk.h.
 #include "bpp9000_settings_shim.h"
 #include "score_bpp9000_reference.h"
+#ifndef QDR_WIRING_ONLY
+#define QDR_WIRING_ONLY 0
+#endif
+#if QDR_WIRING_ONLY
+#include "fastwalk.h"
+#endif
 
 #include <cstdio>
 #include <fcntl.h>
@@ -48,8 +58,12 @@ struct Params
 using Miner = score_bpp9000_reference::Miner<Params>;
 static constexpr unsigned long long P = Params::populationThreshold;
 static constexpr unsigned long long LINKS = P * Params::numberOfNeighbors;
+#if QDR_WIRING_ONLY
+static constexpr unsigned long long LUT = 0;
+#else
 static constexpr unsigned long long LUT_SIZE = Miner::lutSize;   // 3^K = 9
 static constexpr unsigned long long LUT = P * LUT_SIZE;
+#endif
 static_assert(Params::numberOfNeighbors == 2, "the rollout below reads two neighbours");
 
 struct Net
@@ -90,14 +104,18 @@ static std::string toHex(const unsigned char* p, size_t n)
 static void toMiner(const Net& net, Miner& m)
 {
     for (unsigned long long i = 0; i < LINKS; ++i) m.neighborIndices[i] = net.wiring[i];
+#if !QDR_WIRING_ONLY
     memcpy(m.curLut, net.lut.data(), LUT);
+#endif
 }
 
 static Net fromBest(const Miner& m, unsigned int shift)
 {
     Net net;
     for (unsigned long long i = 0; i < LINKS; ++i) net.wiring[i] = m.bestNeighborIndices[i];
+#if !QDR_WIRING_ONLY
     memcpy(net.lut.data(), m.bestLut, LUT);
+#endif
     net.shift = shift;
     return net;
 }
@@ -140,7 +158,11 @@ static std::string calls(Miner& m, const Net& net, unsigned long long n)
         {
             const unsigned long long t0 = m.neuronOut[m.neighborIndices[k * 2 + 0]];
             const unsigned long long t1 = m.neuronOut[m.neighborIndices[k * 2 + 1]];
+#if QDR_WIRING_ONLY
+            m.neuronOut[k] = (unsigned char)((0b000100100000100100100100U >> ((t0 << 1U) | (t1 << 3U))) & 3U);   // (t0 + t1) % 3, as score()
+#else
             m.neuronOut[k] = m.curLut[k * LUT_SIZE + (t0 + 3 * t1)];
+#endif
         }
         if (m.neuronOut[Miner::outputNeuron] != Miner::TRIT_UNKNOWN)
         {
@@ -258,8 +280,13 @@ int main()
                 parentShift = it->second.shift;
             }
             m->deriveMutationSeeds(pk, nonce, anchor);
+#if QDR_WIRING_ONLY
+            static FastWalk<Miner, Params> fast;
+            const score_engine::Rating r = fast.walk(*m, parentShift, limit, Miner::changesPerStep(nonce), nonce[2]);
+#else
             const score_engine::Rating r = m->computeScoreFromParentShift(parentShift, limit,
                 Miner::changesPerStep(nonce), nonce[2]);
+#endif
             nets[id] = fromBest(*m, r.shift);
             std::printf("res %s %u %u\n", id.c_str(), r.error, r.shift);
         }

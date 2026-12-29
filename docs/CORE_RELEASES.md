@@ -17,6 +17,7 @@ the bottom of the BTC page. The full reasoning is in the concept documents
 
 | Core release | Released (UTC) | Epoch | What changed for this page | Our version |
 |---|---|---|---|---|
+| [v1.319.0](#v13190--epoch-246) | not yet (as of 2026-12-29) | 246 | Networks without lookup tables, 50,000 mutations per solution; eviction in ranking order | v0.26.0 |
 | [v1.318.0](#v13180--epoch-245) | 2026-12-23 07:57 | 245 | Network update rule (in place); candidates' threshold 4100; candidate eviction | v0.22.0 |
 | [v1.317.0 / v1.317.1](#v13170--v13171--epoch-244) | 2026-12-16 09:25 / 12:07 | 244 | New network design (128 neurons, 2 neighbours, no start state) | v0.20.2 |
 | [v1.316.0](#v13160--epoch-243) | 2026-12-09 08:59 | 243 | Deadline 60 min before the hour, threshold 8760, candidates counted | v0.19.0 |
@@ -36,6 +37,50 @@ the bottom of the BTC page. The full reasoning is in the concept documents
    82–85, revenue data).
 4. **The epoch-end gap** — `BPP9000_SHIFT_CAP` (168): the core predicts only 168 hours from the
    epoch's base hour, so the last hours before each epoch change get no call.
+
+---
+
+## v1.319.0 — epoch 246
+
+**Not released yet.** This section describes the state of 2026-12-29: commit `a0d2f25` ("update params for
+epoch 246 / v1.319.0", epoch 246 from tick 95,050,000). PR #1118 says "The parameters haven't been finalized
+yet", so the release has to be compared with it. **Our version:** v0.26.0, prepared 2026-12-29.
+
+**Announcement.** Come-from-Beyond on Discord, 2026-12-28, to AndyQus, Pomm3sgab3l and QubicChurch:
+
+> Next epoch we are testing extrapolation capability of the colony by disabling it on individual level
+>
+> If colony doesn't possess extrapolation skill the predictions should collapse to coin flip
+
+**What changed in the core**
+
+| PR | Change | Concerns this page? |
+|---|---|---|
+| #1118 | **No lookup tables:** every neuron computes (a + b) % 3 of its two neighbours. A network is its wiring alone, 512 bytes instead of 1664. We take this to be the announced test; the PR gives no reason. | **Yes** — networks could not be rebuilt, the page would show no call. |
+| #1118 | **50,000 mutations** per solution instead of 1,000 (`BPP9000_NUMBER_OF_MUTATIONS`). | **Yes** — the reference code needs about 260 s per solution. |
+| #1119 | **Eviction** follows the ranking order: a candidate ranked by accuracy is pushed out only when all are, the lowest accuracy first. | No: the page reads from the node who was pushed out. |
+| #1115 | Room for 50 million solutions per epoch (already in v1.318.1, released 2026-12-28 for the running epoch 245). | No. |
+
+**Unchanged:** `BPP9000_SHIFT_CAP` = 168 (the epoch-end gap stays), deadline (3600 s), 50 correct hours, the
+thresholds (8760 / 4100 for predictions, 4350 for a solution, 3504 for the shift) and the messages. The branch
+`testnets/release-319` also holds other values (for example 5400, 4400, 120 s); they apply to the testnet only.
+Answers UP/DOWN/UNKNOWN, announced for "in a few epochs", are not in the code.
+
+**What this page changed (v0.26.0)**
+
+- **`tools/replayer`** — one source, two builds. `build.sh` sees whether the core's reference has lookup
+  tables. The image carries `qdr-replay` (epoch 246 on) and `qdr-replay-lut` (v1.318.0, for the rest of epoch
+  245), and `qdr/colony.py` picks by epoch.
+- **`fastwalk.h`** — a trit is two bits, so 256 networks are computed at once. The next 256 steps are tried on
+  the current network, and the first accepted one counts, so the order of decisions is the reference's.
+  *Verified:* `check_fastwalk.cpp` compares it with the reference walk (40 walks: every number of changes per
+  step, sliding frames, time-outs), and the core's golden values match in error, shift and network hash (chains
+  0, 5, 11 and 23, 7 solutions, AVX2 and portable build). 10-30 s per solution on a desktop PC.
+- **Time per step** — rebuilding stops after 300 s (best-score lineage) and 120 s (the others), so that the
+  call for the next hour does not wait.
+- **Link directions** (warning signs) — read the shorter network format.
+
+**Still to check:** the released tag against `a0d2f25`, live solutions of epoch 246, the speed on the server.
 
 ---
 

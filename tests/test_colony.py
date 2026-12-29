@@ -621,15 +621,17 @@ def test_shift_limit_skips_base_hour_stored_last_epoch():
 
 # -- where a network's links point (CFB, 2026-12-24) --------------------------------
 
-def _ann(wiring: list[int], p: int) -> str:
-    """An ANN dump in qubic/core's layout: P*2 uint16 wiring, then P*9 LUT bytes."""
-    return (struct.pack(f"<{p * 2}H", *wiring) + bytes(p * 9)).hex()
+def _ann(wiring: list[int], p: int, lut: int = 0) -> str:
+    """An ANN dump in qubic/core's layout: P*2 uint16 wiring, up to epoch 245 then
+    P*9 LUT bytes."""
+    return (struct.pack(f"<{p * 2}H", *wiring) + bytes(p * lut)).hex()
 
 
 def test_link_directions_counts_lower_higher_and_adjacent():
     # neuron 0 reads 1 and 2; neuron 1 reads 0 and 1 (itself); neuron 2 reads 1 and 0
     d = colony.link_directions(_ann([1, 2, 0, 1, 1, 0], 3))
     assert d == {"lower": 3, "higher": 2, "prev": 2, "next": 1, "links": 6}
+    assert colony.link_directions(_ann([1, 2, 0, 1, 1, 0], 3, lut=9), lut=9) == d       # epoch 245's layout
     assert colony.link_directions("00") is None
     assert colony.link_directions("zz") is None
 
@@ -672,7 +674,7 @@ def test_kept_outputs_carry_links_from_epoch_245(tmp_path):
 
     class Rep(FakeReplayer):
         def dump(self, ref):
-            return 0, _ann(mixed, p)
+            return 0, _ann(mixed, p, lut=9 if ref in ("5:0", "6:0") else 0)
 
     tr = colony.Tracker(store, Rep({}))
     node = {"tick": 5, "tx_index": 0, "pubkey": "aa" * 32, "anchor_tick": 4}
@@ -681,6 +683,9 @@ def test_kept_outputs_carry_links_from_epoch_245(tmp_path):
     rows = {r["tick"]: r for r in store.colony_outputs(245) + store.colony_outputs(244)}
     assert rows[5]["links_lower"] + rows[5]["links_higher"] == 256
     assert rows[6]["links_lower"] is None            # before in-place update: not counted
+    tr._keep_outputs(246, dict(node, tick=7), 4180, 0, 1)            # no LUTs from epoch 246 on
+    r = store.colony_outputs(246)[0]
+    assert (r["links_lower"], r["links_higher"]) == (rows[5]["links_lower"], rows[5]["links_higher"])
     # a row kept before v0.24.0 is filled once the replayer holds its network
     store.set_colony_output_links(5, 0, {"links_lower": None, "links_higher": None,
                                          "links_prev": None, "links_next": None})
@@ -737,3 +742,56 @@ def test_a_call_for_a_standstill_hour_counts_nowhere(client):
     assert (ep["hours"], ep["calls"], ep["hits"]) == (3, 1, 1)
     st = client.get("/v1/btc").json()["stats"]["epoch"]
     assert (st["calls"], st["hits"], st["unsure"]) == (1, 1, 0)
+
+
+# -- two network designs, two replayers (v0.26.0) ------------------------------------
+
+def test_the_epoch_picks_the_replayer(monkeypatch):
+    monkeypatch.delenv("QDR_REPLAYER", raising=False)
+    monkeypatch.setattr(colony, "cpu_has_avx2", lambda: True)
+    assert colony.pick_replayer(245) == "/usr/local/bin/qdr-replay-lut"
+    assert colony.pick_replayer(246) == colony.pick_replayer() == "/usr/local/bin/qdr-replay"
+    monkeypatch.setattr(colony, "cpu_has_avx2", lambda: False)
+    monkeypatch.setattr(colony.os.path, "isfile", lambda p: True)
+    assert colony.pick_replayer(245) == "/usr/local/bin/qdr-replay-lut-portable"
+    assert colony.pick_replayer(246) == "/usr/local/bin/qdr-replay-portable"
+    monkeypatch.setenv("QDR_REPLAYER", "/x/mine")
+    assert colony.pick_replayer(245) == colony.pick_replayer(246) == "/x/mine"
+
+
+def test_the_image_builds_both_replayers():
+    text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    for name in ("/qdr-replay", "/qdr-replay-portable", "/qdr-replay-lut", "/qdr-replay-lut-portable"):
+        assert f"{name} " in text.split("COPY --from=replayer", 1)[1].splitlines()[0]
+
+
+def test_a_new_epoch_switches_the_replayer(live, monkeypatch):
+    monkeypatch.delenv("QDR_REPLAYER", raising=False)
+    monkeypatch.setattr(colony, "cpu_has_avx2", lambda: True)
+    monkeypatch.setattr(colony, "WIRING_ONLY_FROM_EPOCH", 240)
+    tracker = colony.Tracker(live)
+    rep = FakeReplayer({"200:0": 4300, "300:1": 4200})
+    tracker.rep = rep
+    tracker.step(object(), ["x"])
+    assert rep.path == "/usr/local/bin/qdr-replay"
+    monkeypatch.setattr(colony, "WIRING_ONLY_FROM_EPOCH", 241)
+    tracker.epoch = None                                    # as when the epoch changes
+    tracker.step(object(), ["x"])
+    assert rep.path == "/usr/local/bin/qdr-replay-lut"
+
+
+def test_walking_stops_when_the_time_is_spent(live, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(colony.time, "time", lambda: clock[0])
+
+    class Slow(FakeReplayer):
+        def walk(self, *a):
+            clock[0] += 30
+            return super().walk(*a)
+
+    tracker = colony.Tracker(live, Slow({"200:0": 4300, "300:1": 4200}))
+    chain = colony.lineage(live, 300, 1)
+    adv = tracker._advance(240, chain, ["x"], [], 25, seconds=20)
+    assert adv["walked"] == 1 and adv["last"][0] == 0       # the walk under way ends, no other begins
+    adv = tracker._advance(240, chain, ["x"], [], 25, seconds=20)
+    assert adv["walked"] == 1 and adv["last"][0] == 1       # the next step goes on from there

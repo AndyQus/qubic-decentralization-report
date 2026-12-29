@@ -68,6 +68,11 @@ Quelle: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
 > Nummer schon den neuen Wert, von einem mit größerer Nummer noch den alten (vorher las jedes Neuron nur
 > den vorigen Takt). `tools/replayer` folgt dem ab v0.22.0 und trifft wieder die neuen Referenzwerte des
 > Cores. Jede Core-Version und was sich für diese Seite geändert hat: `docs/CORE_RELEASES.de.md`.
+>
+> **Ab Epoche 246 (qubic/core v1.319.0, Stand der Vorbereitung 2026-12-29, PR #1118) haben die Neuronen
+> keine LUT mehr:** Jedes Neuron rechnet (a + b) % 3 aus seinen zwei Nachbarn, ein Netz ist also nur noch
+> seine Verdrahtung, und ein Walk hat 50.000 statt 1.000 Mutationen. `tools/replayer` folgt dem ab
+> v0.26.0 und rechnet 256 Netze auf einmal.
 
 - **Fehler** = Anzahl falscher Trits im Rahmen von 8760 Stunden. Weniger ist besser.
 - **Annahme-Schwelle** (Epoch 240): 4350 Fehler, also knapp besser als ein Münzwurf.
@@ -76,7 +81,7 @@ Quelle: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
   Rahmen kann aber nur so weit rücken, wie echte neue Stunden schon gespeichert sind
   (`shiftLimit`). Ein höherer Shift schlägt immer einen geringeren Fehler.
 - **Kolonie**: Jede Mining-Identität hat einen Baum. Ein Kind erbt das Netz seines Elternknotens,
-  mutiert die Verdrahtung (1000 Schritte, Seed aus Pubkey, Nonce und Anker-Tick) und muss den
+  mutiert die Verdrahtung (1000 Schritte, ab Epoche 246 50.000; Seed aus Pubkey, Nonce und Anker-Tick) und muss den
   Elternknoten schlagen. Das gilt **auf den Daten des Kindes**, also inklusive der neuen
   Stunden.
 - **Neue Stunden**: Der Leader jedes 5. Ticks darf das Oracle für die nächste fehlende Stunde
