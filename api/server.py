@@ -134,6 +134,13 @@ def _no_data(what: str) -> HTTPException:
     )
 
 
+@app.on_event("startup")
+def _warm_mining():
+    """Start the first node read now, so the first visitor does not wait for it."""
+    with _mining_lock:
+        _start_mining_read()
+
+
 @app.on_event("shutdown")
 def _close_store() -> None:
     global _store
@@ -495,8 +502,20 @@ def pulse():
 # Mining state is read from a Qubic node's peer port, not the RPC, and those are
 # other people's nodes. A TTL well above the page's poll interval keeps many viewers
 # collapsed into one query every MINING_TTL_S, however many browsers are watching.
+#
+# A read can take a minute or more while nodes are silent (each silent question costs
+# its full timeout), so no visitor waits for it: one background thread reads, and until
+# it is done everybody gets the last state. `job` in the cache is the running read.
 _mining_cache: dict = {"at": 0.0, "data": None, "prev_count": None, "prev_at": 0.0}
 MINING_TTL_S = float(os.environ.get("QDR_MINING_TTL", "30"))
+# How long a request waits for a running read before it takes the last state instead.
+MINING_WAIT_S = 2.0
+# ... and how long when there is no last state yet (right after a start).
+MINING_FIRST_WAIT_S = 20.0
+# From this age on the last state is marked as `stale`. Well above one normal round
+# (the TTL, a slow read and a page's poll interval).
+MINING_STALE_S = 180.0
+_mining_lock = threading.Lock()
 
 
 @app.get("/v1/mining", tags=["service"], summary="Live ant-colony mining state from a node")
@@ -518,26 +537,71 @@ def mining():
     return out
 
 
-def _mining_bundle() -> dict:
-    """The cached node read behind /v1/mining and /v1/btc, refreshed every MINING_TTL_S."""
-    import time as _t
-    now = _t.time()
-    cached = _mining_cache["data"]
-    if cached and now - _mining_cache["at"] < MINING_TTL_S:
-        out = dict(cached)
-        out["next_refresh_in"] = max(0, round(MINING_TTL_S - (now - _mining_cache["at"])))
-        return out
+def _start_mining_read() -> tuple[dict, dict]:
+    """The cache and its running node read; starts one if none runs. Hold _mining_lock."""
+    cache = _mining_cache
+    job = cache.get("job")
+    if job is None:
+        job = {"done": threading.Event(), "error": None}
+        threading.Thread(target=_run_mining_read, args=(cache, job),
+                         name="mining-read", daemon=True).start()
+        cache["job"] = job
+    return cache, job
 
+
+def _run_mining_read(cache: dict, job: dict) -> None:
+    """One node read into the cache. A failed one leaves the last state in place."""
     try:
-        from qdr import antnode
-        data = antnode.collect()
+        _read_mining(cache)
     except Exception as e:
-        if cached:
-            stale = dict(cached)
-            stale["stale"] = True
-            stale["next_refresh_in"] = 0
-            return stale
-        raise HTTPException(status_code=503, detail=f"mining state unavailable: {e}")
+        job["error"] = e
+    finally:
+        with _mining_lock:
+            cache["job"] = None
+        job["done"].set()
+
+
+def _mining_bundle() -> dict:
+    """The cached node read behind /v1/mining and /v1/btc, refreshed every MINING_TTL_S.
+
+    Never waits long for a node: see the note at _mining_cache.
+    """
+    import time as _t
+    with _mining_lock:
+        cache = _mining_cache
+        had = cache["data"]
+        if had and _t.time() - cache["at"] < MINING_TTL_S:
+            job = None
+        else:
+            cache, job = _start_mining_read()
+    if job is not None:
+        job["done"].wait(MINING_WAIT_S if had else MINING_FIRST_WAIT_S)
+
+    with _mining_lock:
+        data, at = cache["data"], cache["at"]
+    if not data:
+        why = (job or {}).get("error") or "the first reading is still running"
+        raise HTTPException(status_code=503, detail=f"mining state unavailable: {why}")
+    out = dict(data)
+    age = _t.time() - at
+    if age < MINING_TTL_S:
+        out["next_refresh_in"] = max(0, round(MINING_TTL_S - age))
+        return out
+    # The last state, while the read is still running or because it failed.
+    out["next_refresh_in"] = 5
+    if age > MINING_STALE_S or (job or {}).get("error"):
+        out["stale"] = True
+    return out
+
+
+def _read_mining(cache: dict) -> None:
+    """Ask the nodes and put the result into `cache`. Runs in the background thread."""
+    import time as _t
+    from qdr import antnode
+    data = antnode.collect()
+    # When the read ended, not when it began: a read slower than the TTL would
+    # otherwise be out of date the moment it arrives.
+    now = _t.time()
 
     # The progress bar runs on the wall clock: an epoch is a week (Wednesday 12:00
     # UTC to Wednesday 12:00 UTC), while its tick count varies a lot. The expected
@@ -576,18 +640,16 @@ def _mining_bundle() -> dict:
             data["colony"]["delta_per_min"] = rate
             data["colony"]["delta_source"] = "stored"
         else:
-            prev, prev_at = _mining_cache["prev_count"], _mining_cache["prev_at"]
+            prev, prev_at = cache["prev_count"], cache["prev_at"]
             if prev is not None and count >= prev and now > prev_at:
                 elapsed_min = (now - prev_at) / 60.0
                 if elapsed_min > 0:
                     data["colony"]["delta_per_min"] = round((count - prev) / elapsed_min, 1)
                     data["colony"]["delta_source"] = "live"
-        _mining_cache.update(prev_count=count, prev_at=now)
+        cache.update(prev_count=count, prev_at=now)
 
-    _mining_cache.update(at=now, data=data)
-    out = dict(data)
-    out["next_refresh_in"] = round(MINING_TTL_S)
-    return out
+    with _mining_lock:
+        cache.update(at=now, data=data)
 
 
 # -- BTC feed ----------------------------------------------------------------

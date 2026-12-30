@@ -847,3 +847,31 @@ vorhersagt, muss sich an Stunden zeigen, mit denen es nicht trainiert wurde.
 **Nebenbei gefunden.** Die beiden öffentlichen Bob-Nodes, die wir nutzen, lieferten die Logs der Epoche 244
 am 26. Dez. nicht mehr; am 23. Dez. taten sie es noch. Daten einer Epoche müssen vor oder kurz nach ihrem
 Ende gesichert werden.
+
+## 18. Epoche 246: Bleiben unsere Formeln bei Münzwürfen auf 50 %? (v0.26.1, 2026-12-30)
+
+**CFB, 30. Dez.** Die Netze der Epoche 246 rechnen nur noch linear (Core v1.319.0, siehe
+[CORE_RELEASES.de.md](CORE_RELEASES.de.md)). Er erwartet, dass sie die Fähigkeit zur Extrapolation
+verlieren, und schreibt: „if your explorers show anything far from 50% accuracy then there is an unidentified mechanism in your colony prediction formula which requires a closer look“.
+
+**Die Prüfung.** Die Antworten aller Netze wurden durch Münzwürfe ersetzt und durch die echten Formeln der
+Seite geschickt, für 63 simulierte Epochen:
+
+| Formel | Trefferquote bei Münzwürfen |
+|---|---|
+| Abstimmung | 49,8 % |
+| 24-Stunden-Bester | 50,2 % |
+| Offizielle Nr. 1 | 51,0 % |
+| Unser Tipp | 50,8 % |
+
+Keine davon verschiebt die Trefferquote von sich aus nach oben oder unten. An den Formeln wurde nichts
+geändert.
+
+**Wie Epoche 246 zu lesen ist.** Eine Epoche hat rund 160 Tipps. Bei dieser Zahl ergibt allein der Zufall
+etwa 42 bis 58 % (95 % aller Fälle). Erst eine Quote außerhalb davon am Ende der Epoche wäre ein Grund,
+genauer hinzusehen; einzelne Stunden oder ein Tag sagen nichts aus.
+
+**Bestenlisten sind anders.** Wer aus Hunderten Identitäten die besten aussucht, sucht auch die mit dem
+meisten Glück aus. Im selben Test kam der erste Platz von „Die letzten 100 Stunden“ auf etwa 67 %. Das Panel
+und das Benutzerhandbuch sagen das seit v0.26.1 dazu; es ist Auswahl, keine Fähigkeit und kein Fehler in der
+Zählung.

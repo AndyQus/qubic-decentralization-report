@@ -171,7 +171,8 @@ Tipps, nie vermischt:
 - **24-Stunden-Bester:** die Identität, Computor oder Kandidat, mit den meisten Treffern auf den letzten
   24 gezählten Stunden. Das ist die Lesart dieser Seite, der Core berechnet ihn nicht selbst.
 - **Die letzten 100 Stunden:** die zehn besten Identitäten nur über die letzten 100 Stunden, weil die
-  Netze während einer Epoche neu trainiert werden.
+  Netze während einer Epoche neu trainiert werden. Die Besten von vielen liegen auch durch reines Glück
+  weit über 50 %: Mit Münzwurf-Antworten kam der erste Platz in unserem Test auf etwa 67 %.
 
 Eine Antwort des Cores muss seit Epoche 243 **60 Minuten vor Ende** ihrer Stunde feststehen, also bevor
 die Bewegung beginnt. Die eigenen Tipps der Seite stehen noch früher fest.

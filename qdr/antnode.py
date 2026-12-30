@@ -28,6 +28,7 @@ import socket
 import struct
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from qdr import antask
@@ -390,8 +391,6 @@ def query_prediction_identities(ips: list[str], pubkeys: list[str], workers: int
     identity, `workers` at a time, on the first node; whoever it did not answer
     is asked on the next node, and so on. Measured 2026-12-03: 40 computors in
     4 s with 8 workers, so all 676 take about a minute."""
-    from concurrent.futures import ThreadPoolExecutor
-
     out: dict[str, dict] = {}
     left = list(pubkeys)
     for ip in ips:
@@ -500,14 +499,13 @@ def collect(peers: list[str] | None = None, attempts: int = 5) -> dict:
     peer_list = peers or fetch_peers()
     probed = peer_list[:attempts]
 
-    ctx = None
-    responding = 0
-    for ip in probed:
-        got = query_epoch_context(ip)
-        if got is not None:
-            responding += 1
-            if ctx is None:
-                ctx = got
+    # All at once: a silent node costs its full timeout, and one after the other
+    # those timeouts add up.
+    with ThreadPoolExecutor(max_workers=max(1, len(probed))) as ex:
+        contexts = list(ex.map(query_epoch_context, probed))
+    answered = [ip for ip, got in zip(probed, contexts) if got is not None]
+    responding = len(answered)
+    ctx = next((got for got in contexts if got is not None), None)
 
     if ctx is None:
         return {
@@ -516,6 +514,10 @@ def collect(peers: list[str] | None = None, attempts: int = 5) -> dict:
             "fetched_at": int(time.time()),
             "node": {"peers_total": len(peer_list), "peers_responding": 0},
         }
+
+    # Nodes that have just answered go first in every further question. The silent
+    # ones stay in as a fallback, but each of them costs a timeout per question.
+    probed = answered + [ip for ip in probed if ip not in answered]
 
     info = None
     for ip in probed:

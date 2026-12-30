@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -107,6 +109,113 @@ def test_repeat_requests_are_served_from_cache(client, monkeypatch):
 
     assert calls["n"] == 1, "cache did not hold; every viewer would hit a real node"
     assert first["next_refresh_in"] > 0, "a live view needs to know when data renews"
+
+
+# --- a slow node must not hold up the page -------------------------------------
+# Measured on 2026-12-30: /v1/btc took up to 98 s, because the request itself waited
+# for nodes that did not answer.
+
+@pytest.fixture()
+def slow_node(client, monkeypatch):
+    """A cached state that has expired, and a node read that hangs until released."""
+    import api.server as server
+
+    monkeypatch.setattr(server, "MINING_WAIT_S", 0.05)
+    monkeypatch.setattr(server, "MINING_FIRST_WAIT_S", 0.05)
+    monkeypatch.setattr(antnode, "collect", lambda *a, **k: _live_bundle(5000))
+    client.get("/v1/mining")
+    server._mining_cache["at"] -= server.MINING_TTL_S + 1
+
+    release, calls = threading.Event(), []
+
+    def slow(*a, **k):
+        calls.append(1)
+        release.wait(10)
+        return _live_bundle(5100)
+
+    monkeypatch.setattr(antnode, "collect", slow)
+    yield release, calls
+    # No read may outlive its test: it would write into the next one's store.
+    release.set()
+    for t in threading.enumerate():
+        if t.name == "mining-read":
+            t.join(5)
+
+
+def _finish(server):
+    job = server._mining_cache.get("job")
+    if job:
+        assert job["done"].wait(5)
+
+
+def test_a_slow_node_does_not_hold_up_the_page(client, slow_node):
+    import api.server as server
+    release, calls = slow_node
+
+    for _ in range(4):
+        body = client.get("/v1/mining").json()
+        assert body["colony"]["solution_count"] == 5000, "the last state, at once"
+        assert "stale" not in body, "half a minute old is a normal age, not a fault"
+        assert 0 < body["next_refresh_in"] <= 10
+    assert calls == [1], "one read at a time, however many viewers wait for it"
+
+    release.set()
+    _finish(server)
+    body = client.get("/v1/mining").json()
+    assert body["colony"]["solution_count"] == 5100
+    assert calls == [1], "the finished read counts as new from its end on"
+
+
+def test_a_state_that_got_old_is_marked(client, slow_node):
+    import api.server as server
+    server._mining_cache["at"] -= server.MINING_STALE_S
+    assert client.get("/v1/mining").json()["stale"] is True
+    assert client.get("/v1/btc").json()["stale"] is True
+
+
+def test_a_failed_read_keeps_the_last_state(client, monkeypatch):
+    import api.server as server
+    monkeypatch.setattr(antnode, "collect", lambda *a, **k: _live_bundle(5000))
+    client.get("/v1/mining")
+    server._mining_cache["at"] = 0.0
+
+    def boom(*a, **k):
+        raise OSError("connection reset by peer")
+
+    monkeypatch.setattr(antnode, "collect", boom)
+    body = client.get("/v1/mining").json()
+    assert body["stale"] is True
+    assert body["colony"]["solution_count"] == 5000
+
+    monkeypatch.setattr(antnode, "collect", lambda *a, **k: _live_bundle(5200))
+    body = client.get("/v1/mining").json()
+    assert body["colony"]["solution_count"] == 5200, "a failure must not block the next read"
+    assert "stale" not in body
+
+
+def test_the_first_read_after_a_start_is_waited_for_only_briefly(client, slow_node, monkeypatch):
+    import api.server as server
+    monkeypatch.setattr(server, "_mining_cache",
+                        {"at": 0.0, "data": None, "prev_count": None, "prev_at": 0.0})
+    resp = client.get("/v1/mining")
+    assert resp.status_code == 503
+    assert "still running" in resp.json()["detail"]
+    assert client.get("/v1/btc").json()["status"] == "unavailable"
+
+
+def test_nodes_that_answered_are_asked_first(monkeypatch):
+    """Every question to a silent node costs its full timeout."""
+    asked = []
+    ctx = antnode._parse_context(bytes(antnode.EPOCH_CONTEXT_SIZE), "good", 1.0)
+    monkeypatch.setattr(antnode, "query_epoch_context", lambda ip: ctx if ip == "good" else None)
+    monkeypatch.setattr(antnode, "query_system_info", lambda ip: asked.append(ip))
+    monkeypatch.setattr(antnode, "query_revenue_data", lambda ip: asked.append(ip))
+    monkeypatch.setattr(antnode, "read_feed", lambda peers, info: (asked.append(list(peers)), None))
+
+    out = antnode.collect(peers=["silent-1", "good", "silent-2"])
+    assert out["node"]["ip"] == "good" and out["node"]["peers_responding"] == 1
+    order = ["good", "silent-1", "silent-2"]
+    assert asked == order + order + [order]
 
 
 def test_growth_rate_needs_two_real_fetches(client, monkeypatch):

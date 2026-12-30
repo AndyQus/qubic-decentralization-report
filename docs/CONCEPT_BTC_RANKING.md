@@ -812,3 +812,29 @@ computors without a network. The full answers table was not compared, because we
 
 **Limit found on the way.** The two public Bob nodes we use no longer served epoch 244's logs on 26 Dec; on
 23 Dec they still did. Data of an epoch has to be saved before or soon after it ends.
+
+## 18. Epoch 246: do our formulas stay at 50 % with coin tosses? (v0.26.1, 2026-12-30)
+
+**CFB, 30 Dec.** The networks of epoch 246 compute only linearly (core v1.319.0, see
+[CORE_RELEASES.md](CORE_RELEASES.md)). He expects them to lose their extrapolation skill, and writes:
+"if your explorers show anything far from 50% accuracy then there is an unidentified mechanism in your colony prediction formula which requires a closer look".
+
+**The check.** Every network's answers were replaced by coin tosses and sent through the page's real
+formulas, for 63 simulated epochs:
+
+| Formula | Hit rate with coin tosses |
+|---|---|
+| Vote | 49.8 % |
+| 24-hour leader | 50.2 % |
+| Official #1 | 51.0 % |
+| Our call | 50.8 % |
+
+None of them pushes the hit rate up or down by itself. Nothing was changed in the formulas.
+
+**How to read epoch 246.** One epoch has about 160 calls. With that many, luck alone gives anything from
+about 42 to 58 % (95 % of all cases). Only a rate outside that range at the end of the epoch would call for
+a closer look; a few hours or a day say nothing.
+
+**Lists of the best are different.** Whoever picks the best of hundreds of identities also picks the
+luckiest. In the same test the first place of "The last 100 hours" reached about 67 %. The panel and the user
+manual say so since v0.26.1; it is selection, not a skill and not a fault in the count.
