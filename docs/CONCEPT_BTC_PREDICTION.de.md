@@ -69,7 +69,7 @@ Quelle: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
 > den vorigen Takt). `tools/replayer` folgt dem ab v0.22.0 und trifft wieder die neuen Referenzwerte des
 > Cores. Jede Core-Version und was sich für diese Seite geändert hat: `docs/CORE_RELEASES.de.md`.
 >
-> **Ab Epoche 246 (qubic/core v1.319.0, Stand der Vorbereitung 2026-12-29, PR #1118) haben die Neuronen
+> **Ab Epoche 246 (qubic/core v1.319.0, 2026-12-30, PR #1118) haben die Neuronen
 > keine LUT mehr:** Jedes Neuron rechnet (a + b) % 3 aus seinen zwei Nachbarn, ein Netz ist also nur noch
 > seine Verdrahtung, und ein Walk hat 50.000 statt 1.000 Mutationen. `tools/replayer` folgt dem ab
 > v0.26.0 und rechnet 256 Netze auf einmal.

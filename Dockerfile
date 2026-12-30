@@ -13,9 +13,8 @@ FROM ubuntu:24.04 AS replayer
 RUN apt-get update && apt-get install -y --no-install-recommends clang-18 git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 # Two network designs, two builds: qdr-replay for epoch 246 on, qdr-replay-lut for the
-# epochs before (qdr/colony.py picks by epoch). The commit is v1.319.0 as prepared on
-# 2026-12-29 ("update params for epoch 246 / v1.319.0"); use the tag once it exists.
-ARG QUBIC_CORE_TAG=a0d2f2590f5675101d4944df66b6b1a3a79227a3
+# epochs before (qdr/colony.py picks by epoch).
+ARG QUBIC_CORE_TAG=v1.319.0
 ARG QUBIC_CORE_TAG_LUT=v1.318.0
 COPY tools/replayer/ /src/
 RUN tr -d '\r' < /src/build.sh > /src/build.unix.sh \

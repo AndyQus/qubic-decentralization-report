@@ -73,8 +73,10 @@ Die Core-Doku (`doc/ant_colony_mining.md` §2.4a) sagt selbst: *„publish only 
 you want“*. Ein Netz hat keine Eingänge; seine Antworten sind nur eine Reihe von hoch/runter.
 **Woher jemand sie hat, lässt sich nie beweisen.** Die Seite zeigt deshalb Auffälligkeiten, kein Urteil.
 
-Seit v1.318.0 (Epoche 245) brauchen Kandidaten höchstens 4100 Fehler, damit sie antworten; für
-Computors bleibt 8760. Art B wird damit für Kandidaten schwerer, für Computors nicht.
+In Epoche 245 (v1.318.0) brauchten Kandidaten höchstens 4100 Fehler, damit sie antworten; für Computors
+bleibt 8760. Art B wurde damit für Kandidaten schwerer, für Computors nicht. Ab Epoche 246 (v1.319.0)
+antworten Kandidaten wieder mit jeder angenommenen Lösung, der Hinweis auf Antworten über 4100 Fehlern
+erscheint deshalb nur für Epoche 245.
 
 ## 3. Welche Daten es gibt (geprüft am 2026-12-23)
 

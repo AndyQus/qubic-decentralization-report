@@ -28,7 +28,7 @@ What is computed (`summarize`):
   * per computor: hit rates over the last 24, 48 and 100 counted hours (CFB,
     2026-12-23: over a whole week a single model is near 50 %, so no epoch
     total); the error of the network answering now, with a note when it is above
-    the candidates' threshold (4100, v1.318.0); its best error now and 24 hours
+    the candidates' threshold (4100, epoch 245 only); its best error now and 24 hours
     ago; solutions in the last 24 hours; new networks seen and how many of them
     answered the open hours as before;
   * for the whole network: "fresh against old" -- the hit rate of answers from a
@@ -53,7 +53,7 @@ from array import array
 from bisect import bisect_left, bisect_right
 from typing import Optional
 
-from qdr import antask
+from qdr import antask, antnode
 
 PRED_ANS_HEX = "505245445f414e53"      # "PRED_ANS"
 ABSENT = 3                             # stored answer: the identity did not take part
@@ -62,7 +62,6 @@ WINDOWS = (300, 1200, 4000)            # ticks around the expected close tick, w
 CHUNK = 500                            # ticks per getLogs call
 STREAK_WINDOWS = (4, 12, 24, 48, 100)
 RATE_WINDOWS = (24, 48, 100)
-CANDIDATE_THRESHOLD = 4100             # v1.318.0: the most errors a candidate's network may answer with
 TOP_SHARE = 0.01                       # streak test: the best 1 % of the identities taking part
 CLOSE_LAG_S = 90                       # read an hour this long after its deadline
 ENABLED = os.environ.get("QDR_TRACKER", "1") != "0"
@@ -304,6 +303,9 @@ def summarize(store, epoch: int, btc_hours: list[dict], identities: list[dict], 
     comps = [r for r in identities if int(r.get("computor", 1))]
     pks = [r["pubkey"] for r in comps]
     sols = store.ant_solution_stats(epoch, pks, since_tick=close_24)
+    # The most errors a candidate's network may answer with, where candidates have a
+    # threshold of their own (epoch 245); None: no "weak network" note.
+    weak_above = antnode.candidate_threshold(epoch, None)
     rows = []
     for r in comps:
         pk = r["pubkey"]
@@ -327,7 +329,7 @@ def summarize(store, epoch: int, btc_hours: list[dict], identities: list[dict], 
                    solutions_24h=s.get("since") if close_24 is not None else None,
                    nets_24h=seen[0], same_24h=seen[1])
         flags = []
-        if net_err is not None and net_err > CANDIDATE_THRESHOLD:
+        if weak_above is not None and net_err is not None and net_err > weak_above:
             flags.append("weak_net")
         if close_24 is not None and not s.get("since"):
             flags.append("no_new_24h")
@@ -339,7 +341,7 @@ def summarize(store, epoch: int, btc_hours: list[dict], identities: list[dict], 
     out["computors"] = rows
     out["flagged"] = sum(1 for x in rows if x["flags"])
     out["flag_counts"] = {f: sum(1 for x in rows if f in x["flags"]) for f in ("weak_net", "no_new_24h", "resent")}
-    out["candidate_threshold"] = CANDIDATE_THRESHOLD
+    out["candidate_threshold"] = weak_above
     return out
 
 

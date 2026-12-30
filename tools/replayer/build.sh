@@ -17,7 +17,7 @@
 # Usage: sh build.sh [core-tag-or-full-commit]   (needs git and clang++ >= 18)
 # CHECK=1 also builds and runs check_fastwalk (about a minute).
 set -eu
-TAG="${1:-a0d2f2590f5675101d4944df66b6b1a3a79227a3}"
+TAG="${1:-v1.319.0}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 C="$WORK/core"

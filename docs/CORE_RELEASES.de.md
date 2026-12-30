@@ -17,7 +17,7 @@ Konzept-Dokumenten (`CONCEPT_BTC_RANKING.de.md`, `CONCEPT_BTC_PREDICTION.de.md`)
 
 | Core-Version | Veröffentlicht (UTC) | Epoche | Was sich für diese Seite geändert hat | Unsere Version |
 |---|---|---|---|---|
-| [v1.319.0](#v13190--epoche-246) | noch nicht (Stand 2026-12-29) | 246 | Netze ohne Rechentabellen, 50.000 Mutationen je Lösung; Verdrängung nach Rangliste | v0.26.0 |
+| [v1.319.0](#v13190--epoche-246) | 2026-12-30 07:41 | 246 | Netze ohne Rechentabellen, 50.000 Mutationen je Lösung; Annahme ab 4110 Fehlern; Kandidaten ohne eigene Schwelle | v0.26.0 |
 | [v1.318.0](#v13180--epoche-245) | 2026-12-23 07:57 | 245 | Rechenregel der Netze (nacheinander statt gleichzeitig); Schwelle 4100 für Kandidaten; Verdrängung von Kandidaten | v0.22.0 |
 | [v1.317.0 / v1.317.1](#v13170--v13171--epoche-244) | 2026-12-16 09:25 / 12:07 | 244 | Neues Netz-Design (128 Neuronen, 2 Nachbarn, kein Startzustand) | v0.20.2 |
 | [v1.316.0](#v13160--epoche-243) | 2026-12-09 08:59 | 243 | Frist 60 Min. vor der Stunde, Schwelle 8760, Kandidaten werden gezählt | v0.19.0 |
@@ -44,10 +44,9 @@ Konzept-Dokumenten (`CONCEPT_BTC_RANKING.de.md`, `CONCEPT_BTC_PREDICTION.de.md`)
 
 ## v1.319.0 — Epoche 246
 
-**Noch nicht veröffentlicht.** Dieser Abschnitt beschreibt den Stand vom 2026-12-29: Commit `a0d2f25`
-(„update params for epoch 246 / v1.319.0“, Epoche 246 ab Tick 95.050.000). In PR #1118 steht „The parameters
-haven't been finalized yet“, die Veröffentlichung muss also damit verglichen werden. **Unsere Version:**
-v0.26.0, vorbereitet am 2026-12-29.
+**Veröffentlicht** 2026-12-30 07:41 UTC (PR #1121), Epoche 246 ab Tick 95.050.000 (2026-12-30 12:00 UTC).
+**Unsere Version:** v0.26.0, vorbereitet am 2026-12-29 mit Commit `a0d2f25`. Die Veröffentlichung weicht davon
+nur durch PR #1120 ab (zwei Schwellen); Netz-Code und Referenzwerte sind gleich.
 
 **Ankündigung.** Come-from-Beyond auf Discord, 2026-12-28, an AndyQus, Pomm3sgab3l und QubicChurch:
 
@@ -64,13 +63,14 @@ einzelnen Netzen genommen wird. Kann sie es nicht, müssten die Vorhersagen zum 
 |---|---|---|
 | #1118 | **Keine Rechentabellen mehr:** Jedes Neuron rechnet (a + b) % 3 aus seinen zwei Nachbarn. Ein Netz ist nur noch seine Verdrahtung, 512 statt 1664 Byte. Das ist vermutlich der angekündigte Test; eine Begründung nennt der PR nicht. | **Ja** — die Netze ließen sich nicht nachbauen, die Seite zeigte keinen Tipp. |
 | #1118 | **50.000 Mutationen** je Lösung statt 1.000 (`BPP9000_NUMBER_OF_MUTATIONS`). | **Ja** — der Referenzcode braucht rund 260 s je Lösung. |
+| #1120 | **Annahme:** Eine Lösung braucht höchstens 4110 Fehler (`BPP9000_SOLUTION_THRESHOLD_DEFAULT`) statt 4350. | Nein: Die Seite liest den Wert von der Node. |
+| #1120 | **Schwelle für Kandidaten** entfällt: Ein Kandidat antwortet mit jeder angenommenen Lösung, wie ein Computor (vorher 4100). | **Ja** — Texte der Seite und ein Warnzeichen; der Wert wird von Hand geführt. |
 | #1119 | **Verdrängung** nach der Rangliste: Ein nach Trefferquote gerankter Kandidat wird nur verdrängt, wenn alle gerankt sind, die niedrigste Quote zuerst. | Nein: Wer verdrängt wurde, liest die Seite von der Node. |
 | #1115 | Platz für 50 Millionen Lösungen je Epoche (schon in v1.318.1, veröffentlicht am 2026-12-28 für die laufende Epoche 245). | Nein. |
 
 **Unverändert:** `BPP9000_SHIFT_CAP` = 168 (die Lücke am Epochenende bleibt), Frist (3600 s), 50 richtige
-Stunden, die Schwellen (8760 / 4100 für Vorhersagen, 4350 für eine Lösung, 3504 für den Shift) und die
-Nachrichten. Im Zweig `testnets/release-319` stehen auch andere Werte (etwa 5400, 4400, 120 s); sie gelten nur
-im Testnetz. Antworten UP/DOWN/UNKNOWN, angekündigt für „in a few epochs“, stehen noch nicht im Code.
+Stunden, die Vorhersage-Schwelle der Computoren (8760), die Schwelle für den Shift (3504) und die Nachrichten.
+Antworten UP/DOWN/UNKNOWN, angekündigt für „in a few epochs“, stehen noch nicht im Code.
 
 **Was diese Seite geändert hat (v0.26.0)**
 
@@ -86,9 +86,10 @@ im Testnetz. Antworten UP/DOWN/UNKNOWN, angekündigt für „in a few epochs“,
 - **Zeit je Schritt** — der Nachbau hört nach 300 s (Linie mit dem besten Score) und 120 s (die anderen) auf,
   damit der Tipp für die nächste Stunde nicht wartet.
 - **Verbindungsrichtung** (Warnzeichen) — liest das kürzere Netzformat.
+- **Schwelle für Kandidaten** — `candidate_threshold()` gibt 4100 nur für Epoche 245. Die Texte sagen das, und
+  der Hinweis „antwortet mit mehr als 4100 Fehlern“ entfällt in jeder anderen Epoche.
 
-**Noch zu prüfen:** die veröffentlichte Version gegen `a0d2f25`, echte Lösungen der Epoche 246, die
-Geschwindigkeit auf dem Server.
+**Nach dem Epochenwechsel zu prüfen:** echte Lösungen der Epoche 246, die Geschwindigkeit auf dem Server.
 
 ---
 

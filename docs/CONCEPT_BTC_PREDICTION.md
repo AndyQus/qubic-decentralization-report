@@ -67,7 +67,7 @@ Source: `doc/ant_colony_mining.md`, `src/mining/price_feed.h`, `src/mining/score
 > `tools/replayer` follows this from v0.22.0 and again matches the core's new reference values. Every
 > core release and what changed for this page: `docs/CORE_RELEASES.md`.
 >
-> **From epoch 246 (qubic/core v1.319.0, as prepared on 2026-12-29, PR #1118) the neurons have no LUTs:**
+> **From epoch 246 (qubic/core v1.319.0, 2026-12-30, PR #1118) the neurons have no LUTs:**
 > every neuron computes (a + b) % 3 of its two neighbours, so a network is its wiring alone, and a walk
 > has 50,000 mutations instead of 1,000. `tools/replayer` follows this from v0.26.0, 256 networks at a time.
 

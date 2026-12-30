@@ -61,18 +61,20 @@ PREDICTION_IDENTITY_SIZE = 24 + 168
 # v1.318.0 (epoch 245, PR #1113): a candidate's solution answers only with at most
 # BPP9000_PREDICTION_CANDIDATE_THRESHOLD (4100) errors; the reply's `threshold` is
 # the computors' one (8760), so the candidates' one must follow the core by hand.
-# Before epoch 245 both groups had the one threshold of the reply.
+# Before epoch 245 both groups had the one threshold of the reply, and so again from
+# v1.319.0 (epoch 246, PR #1120) on.
 PREDICTION_SWITCH_COMPUTORS = 1
 PREDICTION_MIN_CORRECT = 50
 PREDICTION_FIRST_EPOCH = 241
 PREDICTION_CANDIDATE_THRESHOLD = 4100
-PREDICTION_CANDIDATE_THRESHOLD_EPOCH = 245
+PREDICTION_CANDIDATE_THRESHOLD_EPOCH = 245    # the only epoch with a candidates' threshold of its own
+PREDICTION_EVICTION_FROM_EPOCH = 245
 
 
 def candidate_threshold(epoch: int | None, threshold: int | None) -> int | None:
     """The most errors a candidate's solution may have to answer in `epoch`:
-    4100 from epoch 245 (v1.318.0), before that the computors' `threshold`."""
-    if epoch is not None and int(epoch) >= PREDICTION_CANDIDATE_THRESHOLD_EPOCH:
+    4100 in epoch 245 (v1.318.0), before and after it the computors' `threshold`."""
+    if epoch is not None and int(epoch) == PREDICTION_CANDIDATE_THRESHOLD_EPOCH:
         return PREDICTION_CANDIDATE_THRESHOLD
     return threshold
 

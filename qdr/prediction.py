@@ -6,7 +6,7 @@ itself (core doc/ant_colony_mining.md 2.4a). Rules as of v1.316.0 (epoch 243):
   * the epoch switches from training to prediction once the first computor has
     qualified; an identity qualifies with its first accepted solution within its
     threshold: 8760 errors, the whole frame, for a computor (3504 in epoch 242);
-    from v1.318.0 (epoch 245) 4100 for a candidate, before that the same as a
+    in epoch 245 (v1.318.0) 4100 for a candidate, before and after it the same as a
     computor's. A solution above its threshold never answers. The core ranks the
     two groups on their own;
   * from v1.318.0 (epoch 245) a candidate can be evicted: when the candidate
@@ -165,7 +165,7 @@ def _evicted(store, epoch: int, replies: dict, seat: set, deadline_s: int) -> in
     takes part only in the hours up to its last stored reply. A computor is
     never evicted: if one known as qualified is reported unqualified, the
     node's state cannot be trusted, and nothing is marked in this read."""
-    if epoch < antnode.PREDICTION_CANDIDATE_THRESHOLD_EPOCH:
+    if epoch < antnode.PREDICTION_EVICTION_FROM_EPOCH:
         return 0
     known = {r["pubkey"]: r for r in store.prediction_identities(epoch)}
     gone = [pk for pk, r in replies.items() if not r.get("qualified") and pk in known]

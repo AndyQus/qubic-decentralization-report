@@ -96,7 +96,7 @@ def test_note_nets_sees_an_old_network_sent_again(tmp_path):
     assert tracker.note_nets(st, EPOCH, new, new, read_at + 1800, DL) == 0
 
 
-def test_summarize_fresh_old_streak_and_computor_rows(tmp_path):
+def test_summarize_fresh_old_streak_and_computor_rows(tmp_path, monkeypatch):
     st = Store(str(tmp_path / "t.db"))
     first = 41000
     n_h = 30
@@ -122,6 +122,7 @@ def test_summarize_fresh_old_streak_and_computor_rows(tmp_path):
     ids = [{"pubkey": pk(1), "identity": antask.identity_from_pubkey(pk(1)), "computor": 1},
            {"pubkey": pk(2), "identity": antask.identity_from_pubkey(pk(2)), "computor": 1},
            {"pubkey": pk(3), "identity": antask.identity_from_pubkey(pk(3)), "computor": 0}]
+    monkeypatch.setattr(tracker.antnode, "PREDICTION_CANDIDATE_THRESHOLD_EPOCH", EPOCH)      # as in epoch 245
     s = tracker.summarize(st, EPOCH, btc, ids, DL, now=antask.hour_at(first + n_h))
     assert s["judged"] == n_h and s["missing"] == 0
     # the first hour has no earlier close, so its answers have no known age
@@ -137,6 +138,10 @@ def test_summarize_fresh_old_streak_and_computor_rows(tmp_path):
     assert r1["net_error"] == 3000 and r1["best"] == 3000 and r1["best_24h_ago"] == 3500 and r1["flags"] == []
     assert r2["net_error"] == 5000 and set(r2["flags"]) == {"weak_net", "no_new_24h"}
     assert s["flag_counts"]["weak_net"] == 1 and s["flagged"] == 1
+    # From epoch 246 candidates have no threshold of their own (v1.319.0): no such note.
+    monkeypatch.setattr(tracker.antnode, "PREDICTION_CANDIDATE_THRESHOLD_EPOCH", EPOCH - 1)
+    s = tracker.summarize(st, EPOCH, btc, ids, DL, now=antask.hour_at(first + n_h))
+    assert s["candidate_threshold"] is None and s["flag_counts"]["weak_net"] == 0
     assert s["computors"][0]["identity"] == ids[1]["identity"]   # flagged first
 
 

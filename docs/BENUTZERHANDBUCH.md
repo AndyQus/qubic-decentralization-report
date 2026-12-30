@@ -194,7 +194,7 @@ Antworten eines Netzes kommen, lässt sich nicht beweisen.
   gezählten Stunden), die Fehler des Netzes, das gerade antwortet, der beste Fehler jetzt und vor 24
   Stunden, Lösungen und neue Netze der letzten 24 Stunden. Umschalter oben rechts: nur Computors mit
   Hinweis oder alle.
-- **Hinweise:** *antwortet mit mehr als 4100 Fehlern* (so ein Netz dürfte ein Kandidat nicht nutzen),
+- **Hinweise:** *antwortet mit mehr als 4100 Fehlern* (nur Epoche 245: so ein Netz durfte ein Kandidat nicht nutzen),
   *keine neue Lösung in 24 h*, *altes Netz erneut geschickt* (ein neues Netz, das für alle offenen Stunden
   dieselben Antworten gibt wie das vorige).
 - **Verbindungsrichtung (seit Epoche 245):** Jedes Neuron eines Netzes liest 2 andere. Laut Come-from-Beyond

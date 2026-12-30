@@ -70,8 +70,9 @@ The core doc (`doc/ant_colony_mining.md` §2.4a) says itself: *"publish only a n
 you want"*. A network has no inputs; its answers are just a row of up/down. **Where someone got them
 can never be proven.** So the page shows warning signs, not a verdict.
 
-Since v1.318.0 (epoch 245) a candidate needs at most 4100 errors to answer; computors stay at 8760.
-That makes kind B harder for candidates, not for computors.
+In epoch 245 (v1.318.0) a candidate needed at most 4100 errors to answer; computors stay at 8760. That made
+kind B harder for candidates, not for computors. From epoch 246 (v1.319.0) candidates answer with every
+accepted solution again, so the note on answers above 4100 errors is shown for epoch 245 only.
 
 ## 3. What data there is (checked on 2026-12-23)
 

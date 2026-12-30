@@ -17,7 +17,7 @@ the bottom of the BTC page. The full reasoning is in the concept documents
 
 | Core release | Released (UTC) | Epoch | What changed for this page | Our version |
 |---|---|---|---|---|
-| [v1.319.0](#v13190--epoch-246) | not yet (as of 2026-12-29) | 246 | Networks without lookup tables, 50,000 mutations per solution; eviction in ranking order | v0.26.0 |
+| [v1.319.0](#v13190--epoch-246) | 2026-12-30 07:41 | 246 | Networks without lookup tables, 50,000 mutations per solution; acceptance at 4110 errors; candidates without a threshold of their own | v0.26.0 |
 | [v1.318.0](#v13180--epoch-245) | 2026-12-23 07:57 | 245 | Network update rule (in place); candidates' threshold 4100; candidate eviction | v0.22.0 |
 | [v1.317.0 / v1.317.1](#v13170--v13171--epoch-244) | 2026-12-16 09:25 / 12:07 | 244 | New network design (128 neurons, 2 neighbours, no start state) | v0.20.2 |
 | [v1.316.0](#v13160--epoch-243) | 2026-12-09 08:59 | 243 | Deadline 60 min before the hour, threshold 8760, candidates counted | v0.19.0 |
@@ -42,9 +42,9 @@ the bottom of the BTC page. The full reasoning is in the concept documents
 
 ## v1.319.0 — epoch 246
 
-**Not released yet.** This section describes the state of 2026-12-29: commit `a0d2f25` ("update params for
-epoch 246 / v1.319.0", epoch 246 from tick 95,050,000). PR #1118 says "The parameters haven't been finalized
-yet", so the release has to be compared with it. **Our version:** v0.26.0, prepared 2026-12-29.
+**Released** 2026-12-30 07:41 UTC (PR #1121), epoch 246 from tick 95,050,000 (2026-12-30 12:00 UTC).
+**Our version:** v0.26.0, prepared on 2026-12-29 from commit `a0d2f25`. The release differs from it only by
+PR #1120 (two thresholds); the network code and the golden values are the same.
 
 **Announcement.** Come-from-Beyond on Discord, 2026-12-28, to AndyQus, Pomm3sgab3l and QubicChurch:
 
@@ -58,12 +58,13 @@ yet", so the release has to be compared with it. **Our version:** v0.26.0, prepa
 |---|---|---|
 | #1118 | **No lookup tables:** every neuron computes (a + b) % 3 of its two neighbours. A network is its wiring alone, 512 bytes instead of 1664. We take this to be the announced test; the PR gives no reason. | **Yes** — networks could not be rebuilt, the page would show no call. |
 | #1118 | **50,000 mutations** per solution instead of 1,000 (`BPP9000_NUMBER_OF_MUTATIONS`). | **Yes** — the reference code needs about 260 s per solution. |
+| #1120 | **Acceptance:** a solution needs at most 4110 errors (`BPP9000_SOLUTION_THRESHOLD_DEFAULT`) instead of 4350. | No: the page reads the value from the node. |
+| #1120 | **Candidates' threshold** gone: a candidate answers with every accepted solution, like a computor (was 4100). | **Yes** — page texts and one warning sign; the value is kept by hand. |
 | #1119 | **Eviction** follows the ranking order: a candidate ranked by accuracy is pushed out only when all are, the lowest accuracy first. | No: the page reads from the node who was pushed out. |
 | #1115 | Room for 50 million solutions per epoch (already in v1.318.1, released 2026-12-28 for the running epoch 245). | No. |
 
 **Unchanged:** `BPP9000_SHIFT_CAP` = 168 (the epoch-end gap stays), deadline (3600 s), 50 correct hours, the
-thresholds (8760 / 4100 for predictions, 4350 for a solution, 3504 for the shift) and the messages. The branch
-`testnets/release-319` also holds other values (for example 5400, 4400, 120 s); they apply to the testnet only.
+computors' prediction threshold (8760), the threshold for the shift (3504) and the messages.
 Answers UP/DOWN/UNKNOWN, announced for "in a few epochs", are not in the code.
 
 **What this page changed (v0.26.0)**
@@ -79,8 +80,10 @@ Answers UP/DOWN/UNKNOWN, announced for "in a few epochs", are not in the code.
 - **Time per step** — rebuilding stops after 300 s (best-score lineage) and 120 s (the others), so that the
   call for the next hour does not wait.
 - **Link directions** (warning signs) — read the shorter network format.
+- **Candidates' threshold** — `candidate_threshold()` gives 4100 for epoch 245 only. The texts say so, and the
+  note "answers with more than 4100 errors" is left out in every other epoch.
 
-**Still to check:** the released tag against `a0d2f25`, live solutions of epoch 246, the speed on the server.
+**To check after the epoch change:** live solutions of epoch 246, the speed on the server.
 
 ---
 

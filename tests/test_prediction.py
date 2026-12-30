@@ -379,6 +379,7 @@ def test_candidate_threshold_follows_the_core_release():
     from qdr import antnode
     assert antnode.candidate_threshold(244, 8760) == 8760      # one threshold for both groups
     assert antnode.candidate_threshold(245, 8760) == 4100      # v1.318.0, PR #1113
+    assert antnode.candidate_threshold(246, 8760) == 8760      # v1.319.0, PR #1120: one again
     assert antnode.candidate_threshold(None, 8760) == 8760
 
 
